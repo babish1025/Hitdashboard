@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+
+{% block title %}{{ department.code }} Students - HOD Portal{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h3 class="fw-bold text-white mb-1"><i class="bi bi-mortarboard-fill text-warning me-2"></i> {{ department.name }} ({{ department.code }}) Students</h3>
+            <p class="text-white-50 mb-0">Total Enrolled Department Students: <span class="text-warning fw-bold">{{ students_data|length }} Students</span></p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-gold" data-bs-toggle="modal" data-bs-target="#addHodStudentModal">
+                <i class="bi bi-person-plus-fill me-1"></i> Add Student
+            </button>
+            <a href="{{ url_for('hod.dashboard') }}" class="btn btn-outline-warning">
+                <i class="bi bi-speedometer2 me-1"></i> Dashboard
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Student Cards Grid -->
+<div class="row g-3">
+    {% for item in students_data %}
+    {% set s = item.student %}
+    {% set att = item.attendance %}
+    <div class="col-md-6 col-lg-4">
+        <div class="entity-card d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex align-items-center mb-3">
+                    {% if s.photo_path %}
+                        <img src="{{ url_for('static', filename=s.photo_path) }}" class="rounded-3 border border-secondary me-3" width="52" height="52" style="object-fit: cover;" alt="{{ s.name }}">
+                    {% else %}
+                        <div class="avatar-initial-box me-3">
+                            {{ s.name[:1]|upper }}
+                        </div>
+                    {% endif %}
+                    <div class="flex-grow-1 overflow-hidden">
+                        <h6 class="fw-bold text-white mb-0 text-truncate">{{ s.name }}</h6>
+                        <small class="text-white-50 d-block">{{ s.register_no }}</small>
+                        <span class="badge {% if s.student_type == 'Hosteller' %}badge-hosteller{% else %}badge-dayscholar{% endif %} mt-1">
+                            {{ s.student_type|upper }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Metrics Row -->
+                <div class="row g-2 mb-3 text-center">
+                    <div class="col-6">
+                        <div class="p-2 rounded bg-dark border border-secondary">
+                            <small class="text-white-50 d-block" style="font-size: 0.7rem;">ATTENDANCE</small>
+                            <span class="fw-bold {% if att.percentage < 75 %}text-danger{% else %}text-info{% endif %}" style="font-size: 1.15rem;">
+                                {{ att.percentage }}%
+                            </span>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-2 rounded bg-dark border border-secondary">
+                            <small class="text-white-50 d-block" style="font-size: 0.7rem;">CGPA</small>
+                            <span class="fw-bold {% if s.cgpa >= 8.5 %}text-success{% else %}text-warning{% endif %}" style="font-size: 1.15rem;">
+                                {{ "%.2f"|format(s.cgpa) }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="small text-white-50 mb-3">
+                    <div><i class="bi bi-calendar3 me-1 text-warning"></i> {{ s.year.year_name }} (Sec {{ s.section.section_name }})</div>
+                    <div><i class="bi bi-geo-alt me-1 text-info"></i> {{ item.district }}, {{ item.state }}</div>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="d-flex flex-wrap gap-2 pt-2 border-top border-secondary">
+                <button class="btn btn-sm btn-outline-warning flex-grow-1" data-bs-toggle="modal" data-bs-target="#editHodStudentModal{{ s.id }}">
+                    <i class="bi bi-pencil me-1"></i> Edit
+                </button>
+                {% if not s.is_discontinued %}
+                    <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#discModal{{ s.id }}" title="Discontinue">
+                        <i class="bi bi-pause-circle me-1"></i> Discontinue
+                    </button>
+                {% else %}
+                    <span class="badge bg-danger py-2">Discontinued</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Modal -->
+    <div class="modal fade" id="editHodStudentModal{{ s.id }}" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content bg-dark text-white border-warning">
+                <form method="POST">
+                    <input type="hidden" name="action" value="edit">
+                    <input type="hidden" name="student_id" value="{{ s.id }}">
+                    <div class="modal-header border-warning">
+                        <h5 class="modal-title text-warning fw-bold">Edit Student · {{ s.register_no }}</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label text-warning small fw-bold">Name</label>
+                                <input type="text" name="name" class="form-control bg-secondary text-white border-0" value="{{ s.name }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-warning small fw-bold">WhatsApp / Mobile</label>
+                                <input type="text" name="whatsapp" class="form-control bg-secondary text-white border-0" value="{{ s.parents.father_whatsapp if s.parents else '' }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-warning small fw-bold">Student Type</label>
+                                <select name="student_type" class="form-select bg-secondary text-white border-0">
+                                    <option value="Day Scholar" {% if s.student_type == 'Day Scholar' %}selected{% endif %}>Day Scholar</option>
+                                    <option value="Hosteller" {% if s.student_type == 'Hosteller' %}selected{% endif %}>Hosteller</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-warning small fw-bold">Blood Group</label>
+                                <input type="text" name="blood_group" class="form-control bg-secondary text-white border-0" value="{{ s.blood_group }}">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-warning">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-warning fw-bold">Save Changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Discontinue Modal -->
+    <div class="modal fade" id="discModal{{ s.id }}" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark text-white border-warning">
+                <form action="{{ url_for('hod.discontinue_student', student_id=s.id) }}" method="POST">
+                    <div class="modal-header border-warning">
+                        <h5 class="modal-title text-warning fw-bold">Discontinue Student: {{ s.name }}</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <p class="small text-white-50">Historical attendance and marks records will be safely preserved in database.</p>
+                        <div class="mb-3">
+                            <label class="form-label text-warning small fw-bold">Effective Date</label>
+                            <input type="date" name="discontinued_date" class="form-control bg-secondary text-white border-0" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label text-warning small fw-bold">Reason</label>
+                            <input type="text" name="discontinued_reason" class="form-control bg-secondary text-white border-0" placeholder="Transfer / Medical..." required>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-warning">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger fw-bold">Confirm Discontinuation</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Add Student Modal -->
+<div class="modal fade" id="addHodStudentModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content bg-dark text-white border-warning">
+            <form method="POST">
+                <div class="modal-header border-warning">
+                    <h5 class="modal-title text-warning fw-bold"><i class="bi bi-person-plus-fill me-2"></i> Add Student to {{ department.code }}</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label text-warning small fw-bold">Register Number *</label>
+                            <input type="text" name="register_no" class="form-control bg-secondary text-white border-0" placeholder="25CSE065" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-warning small fw-bold">Student Name *</label>
+                            <input type="text" name="name" class="form-control bg-secondary text-white border-0" placeholder="Full Name" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-warning small fw-bold">Year *</label>
+                            <select name="year_id" class="form-select bg-secondary text-white border-0" required>
+                                {% for y in years %}
+                                    <option value="{{ y.id }}">{{ y.year_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-warning small fw-bold">Section *</label>
+                            <select name="section_id" class="form-select bg-secondary text-white border-0" required>
+                                {% for s in sections %}
+                                    <option value="{{ s.id }}">Sec {{ s.section_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-warning small fw-bold">WhatsApp / Mobile *</label>
+                            <input type="text" name="whatsapp" class="form-control bg-secondary text-white border-0" placeholder="9876543210" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-warning small fw-bold">Student Type</label>
+                            <select name="student_type" class="form-select bg-secondary text-white border-0">
+                                <option value="Day Scholar">Day Scholar</option>
+                                <option value="Hosteller">Hosteller</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-warning">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-gold">Create Student</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

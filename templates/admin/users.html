@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}User Account Management - HIT Smart Academic Dashboard{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h3 class="fw-bold text-white mb-1"><i class="bi bi-shield-lock-fill text-warning me-2"></i> User Account Security & Access Management</h3>
+            <p class="text-white-50 mb-0">System Accounts Status: <span class="text-success fw-bold">{{ active_count }} Active</span> / {{ total_count }} Total Accounts</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-warning">
+                <i class="bi bi-speedometer2 me-1"></i> Admin Dashboard
+            </a>
+            <a href="{{ url_for('admin.audit_logs') }}" class="btn btn-outline-info">
+                <i class="bi bi-journal-text me-1"></i> Audit Trails
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Search & Role Filter Bar -->
+<div class="filter-container">
+    <form method="GET" action="{{ url_for('admin.users') }}" id="userFilterForm">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <!-- Search -->
+            <div class="search-input-wrapper flex-grow-1" style="max-width: 320px;">
+                <i class="bi bi-search"></i>
+                <input type="text" name="search" class="search-input-custom" placeholder="Search username or email..." value="{{ search_query or '' }}" onchange="document.getElementById('userFilterForm').submit()">
+            </div>
+
+            <!-- Role Chips -->
+            <a href="{{ url_for('admin.users') }}" class="filter-chip {% if not role_filter or role_filter == 'ALL' %}active{% endif %}">All Roles</a>
+            <a href="{{ url_for('admin.users', role='ADMIN') }}" class="filter-chip {% if role_filter == 'ADMIN' %}active{% endif %}">Administrators</a>
+            <a href="{{ url_for('admin.users', role='HOD') }}" class="filter-chip {% if role_filter == 'HOD' %}active{% endif %}">HODs</a>
+            <a href="{{ url_for('admin.users', role='FACULTY') }}" class="filter-chip {% if role_filter == 'FACULTY' %}active{% endif %}">Faculty</a>
+            <a href="{{ url_for('admin.users', role='STUDENT') }}" class="filter-chip {% if role_filter == 'STUDENT' %}active{% endif %}">Students</a>
+
+            <!-- Status Filter -->
+            <a href="{{ url_for('admin.users', status='active', role=role_filter) }}" class="filter-chip {% if status_filter == 'active' %}active{% endif %}">
+                <i class="bi bi-check-circle me-1"></i> Active Only
+            </a>
+
+            <!-- Counter -->
+            <div class="ms-auto showing-counter">
+                Showing <strong>{{ users|length }}</strong> of {{ total_count }} Accounts
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- User Accounts Table Card -->
+<div class="glass-card p-4">
+    <div class="table-responsive">
+        <table class="table table-custom align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Account ID</th>
+                    <th>Username & Identity</th>
+                    <th>Linked Profile</th>
+                    <th>Assigned Role</th>
+                    <th>Account Status</th>
+                    <th>Last Login</th>
+                    <th>Created On</th>
+                    <th class="text-end">Access Control</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td><span class="badge bg-dark border border-secondary text-white-50">#{{ u.id }}</span></td>
+                    <td>
+                        <strong class="text-white d-block">{{ u.username }}</strong>
+                        <small class="text-white-50">{{ u.email or 'official@hit.edu.in' }}</small>
+                    </td>
+                    <td>
+                        {% if u.role.name == 'STUDENT' and u.student_profile %}
+                            <strong class="text-gold">{{ u.student_profile.name }}</strong>
+                            <small class="d-block text-white-50">{{ u.student_profile.department.code }} &bull; {{ u.student_profile.year.year_name }}</small>
+                        {% elif u.role.name in ['FACULTY', 'HOD'] and u.faculty_profile %}
+                            <strong class="text-info">{{ u.faculty_profile.name }}</strong>
+                            <small class="d-block text-white-50">{{ u.faculty_profile.designation }}</small>
+                        {% elif u.role.name == 'ADMIN' %}
+                            <span class="badge bg-gold text-dark">System Administrator</span>
+                        {% else %}
+                            <span class="text-white-50">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if u.role.name == 'ADMIN' %}
+                            <span class="badge bg-gold text-dark fw-bold"><i class="bi bi-shield-fill me-1"></i> ADMIN</span>
+                        {% elif u.role.name == 'HOD' %}
+                            <span class="badge bg-success"><i class="bi bi-star-fill me-1"></i> HOD</span>
+                        {% elif u.role.name == 'FACULTY' %}
+                            <span class="badge bg-primary"><i class="bi bi-person-workspace me-1"></i> FACULTY</span>
+                        {% else %}
+                            <span class="badge bg-info text-dark"><i class="bi bi-mortarboard me-1"></i> STUDENT</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if u.is_active %}
+                            <span class="badge bg-success"><i class="bi bi-check-circle-fill me-1"></i> Active</span>
+                        {% else %}
+                            <span class="badge bg-danger"><i class="bi bi-x-circle-fill me-1"></i> Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <small class="text-white-50">
+                            {% if u.last_login %}
+                                {{ u.last_login.strftime('%d %b %Y, %H:%M') }}
+                            {% else %}
+                                <span class="text-white-50">Never logged in</span>
+                            {% endif %}
+                        </small>
+                    </td>
+                    <td>
+                        <small class="text-white-50">{{ u.created_at.strftime('%d %b %Y') if u.created_at else '-' }}</small>
+                    </td>
+                    <td class="text-end">
+                        {% if u.id != session.get('user_id') %}
+                            <form method="POST" action="{{ url_for('admin.toggle_user_status', user_id=u.id) }}" class="d-inline" onsubmit="return confirm('Toggle active status for user {{ u.username }}?');">
+                                {% if u.is_active %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Deactivate Account">
+                                        <i class="bi bi-lock-fill me-1"></i> Deactivate
+                                    </button>
+                                {% else %}
+                                    <button type="submit" class="btn btn-sm btn-outline-success" title="Activate Account">
+                                        <i class="bi bi-unlock-fill me-1"></i> Activate
+                                    </button>
+                                {% endif %}
+                            </form>
+                        {% else %}
+                            <span class="badge bg-secondary text-white-50">Current Session</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center text-white-50 py-4">No matching user accounts found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

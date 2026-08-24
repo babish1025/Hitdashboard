@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Bulk Student Import - Admin{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h3 class="fw-bold text-warning"><i class="bi bi-file-earmark-excel me-2"></i> Bulk Student Import (CSV / XLSX)</h3>
+        <p class="text-white-50">Upload student records via Excel or CSV with automatic validation and duplicate detection.</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-5">
+        <div class="glass-card p-4">
+            <h5 class="fw-bold text-warning mb-3">Upload Student Sheet</h5>
+            <form method="POST" enctype="multipart/form-data">
+                <div class="mb-4">
+                    <label class="form-label text-white">Select File (.csv or .xlsx)</label>
+                    <input type="file" name="file" class="form-control bg-dark text-white border-warning" accept=".csv,.xlsx,.xls" required>
+                </div>
+                <button type="submit" class="btn btn-gold w-100 py-2">
+                    <i class="bi bi-upload me-1"></i> Upload & Process Sheet
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-md-7">
+        <div class="glass-card p-4">
+            <h5 class="fw-bold text-warning mb-3">Format Specifications</h5>
+            <p class="text-white-50 small">Your Excel/CSV file should contain the following column headers:</p>
+            <ul class="text-white small">
+                <li><code>Register Number</code> (e.g. 25CSE010)</li>
+                <li><code>Student Name</code> (e.g. Anand K)</li>
+                <li><code>Department</code> (e.g. CSE, ECE, AIDS, MECH)</li>
+                <li><code>Year</code> (e.g. 2, 3)</li>
+                <li><code>Section</code> (e.g. A, B)</li>
+                <li><code>WhatsApp</code> (e.g. 9876543210)</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+{% if summary %}
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="glass-card p-4">
+            <h5 class="fw-bold text-warning mb-3">Import Results Summary</h5>
+            <div class="row text-center mb-3">
+                <div class="col-3"><div class="p-2 border border-secondary rounded"><h4 class="text-white mb-0">{{ summary.total_rows }}</h4><small class="text-white-50">Total Rows</small></div></div>
+                <div class="col-3"><div class="p-2 border border-success rounded"><h4 class="text-success mb-0">{{ summary.valid_count }}</h4><small class="text-success">Valid / Imported</small></div></div>
+                <div class="col-3"><div class="p-2 border border-warning rounded"><h4 class="text-warning mb-0">{{ summary.duplicate_count }}</h4><small class="text-warning">Duplicates Skipped</small></div></div>
+                <div class="col-3"><div class="p-2 border border-danger rounded"><h4 class="text-danger mb-0">{{ summary.invalid_count }}</h4><small class="text-danger">Invalid Rows</small></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

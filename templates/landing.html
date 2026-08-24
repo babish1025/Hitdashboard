@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Role Selection - HIT Smart Academic Dashboard{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="text-center mb-5">
+        <img src="{{ url_for('static', filename='images/college_logo.png') }}" alt="HITECH Logo" height="110" class="mb-3">
+        <h1 class="display-5 fw-bold text-warning">Hindusthan Institute of Technology</h1>
+        <p class="lead text-white-50">HIT Smart Academic Dashboard | Command & Intelligence System</p>
+        <h3 class="mt-4 text-white">Who are you? Select your portal to log in:</h3>
+    </div>
+
+    <div class="row g-4 justify-content-center">
+        <!-- ADMIN Role -->
+        <div class="col-md-3 col-sm-6">
+            <a href="{{ url_for('auth.login', role='ADMIN') }}" class="text-decoration-none">
+                <div class="glass-card role-card">
+                    <div class="role-icon"><i class="bi bi-shield-lock-fill"></i></div>
+                    <h3 class="fw-bold text-warning">ADMIN</h3>
+                    <p class="text-white-50 small mb-0">College-Wide Management & Control Center</p>
+                </div>
+            </a>
+        </div>
+
+        <!-- HOD Role -->
+        <div class="col-md-3 col-sm-6">
+            <a href="{{ url_for('auth.login', role='HOD') }}" class="text-decoration-none">
+                <div class="glass-card role-card">
+                    <div class="role-icon"><i class="bi bi-building-gear"></i></div>
+                    <h3 class="fw-bold text-warning">HOD</h3>
+                    <p class="text-white-50 small mb-0">Head of Departmental Analytics & Control</p>
+                </div>
+            </a>
+        </div>
+
+        <!-- FACULTY Role -->
+        <div class="col-md-3 col-sm-6">
+            <a href="{{ url_for('auth.login', role='FACULTY') }}" class="text-decoration-none">
+                <div class="glass-card role-card">
+                    <div class="role-icon"><i class="bi bi-person-workspace"></i></div>
+                    <h3 class="fw-bold text-warning">FACULTY</h3>
+                    <p class="text-white-50 small mb-0">Daily Attendance, Marks & Teaching Hub</p>
+                </div>
+            </a>
+        </div>
+
+        <!-- STUDENT Role -->
+        <div class="col-md-3 col-sm-6">
+            <a href="{{ url_for('auth.login', role='STUDENT') }}" class="text-decoration-none">
+                <div class="glass-card role-card">
+                    <div class="role-icon"><i class="bi bi-mortarboard-fill"></i></div>
+                    <h3 class="fw-bold text-warning">STUDENT</h3>
+                    <p class="text-white-50 small mb-0">Register Number Personal Academic View</p>
+                </div>
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

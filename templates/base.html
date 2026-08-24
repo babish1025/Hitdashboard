@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}HIT Smart Academic Dashboard{% endblock %}</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='images/college_logo.png') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+
+    <!-- Top Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom">
+        <div class="container-fluid">
+            <a class="navbar-brand d-flex align-items-center" href="/">
+                <img src="{{ url_for('static', filename='images/college_logo.png') }}" alt="HITECH Logo" height="40" class="me-2">
+                <span class="fw-bold text-warning">HITECH</span>
+                <span class="ms-2 text-white-50 d-none d-md-inline">| HIT Smart Academic Dashboard</span>
+            </a>
+            
+            <div class="d-flex align-items-center ms-auto">
+                <span id="liveClock" class="live-clock-badge me-3"></span>
+
+                {% set is_public_page = (request.endpoint in ['auth.landing', 'auth.login'] or request.path == '/' or request.path.startswith('/login')) %}
+                {% set today_birthdays = birthdays.today if (birthdays is mapping and 'today' in birthdays) else (birthdays if (birthdays is iterable and birthdays is not string and birthdays is not mapping) else []) %}
+
+                {% if today_birthdays and today_birthdays|length > 0 and not is_public_page %}
+                <button class="btn btn-outline-warning btn-sm me-3 animate-pulse" data-bs-toggle="modal" data-bs-target="#birthdayModal">
+                    🎂 {{ today_birthdays|length }} Birthday{% if today_birthdays|length > 1 %}s{% endif %} Today
+                </button>
+                {% endif %}
+
+                {% if session.get('user_id') and not is_public_page and session.get('role', '')|upper in ['ADMIN', 'HOD', 'FACULTY'] %}
+                {% set gps_endpoint = 'admin.gps' if session.get('role', '')|upper == 'ADMIN' else ('hod.gps' if session.get('role', '')|upper == 'HOD' else 'faculty.gps') %}
+                <a href="{{ url_for(gps_endpoint) }}" class="btn btn-sm btn-outline-info me-3" title="Official College GPS & Navigation">
+                    <i class="bi bi-geo-alt-fill me-1"></i> GPS & Comm
+                </a>
+                {% endif %}
+                
+                {% if session.get('user_id') and not is_public_page %}
+                <div class="dropdown">
+                    <button class="btn btn-outline-warning dropdown-toggle btn-sm" type="button" data-bs-toggle="dropdown">
+                        <i class="bi bi-person-circle me-1"></i> {{ session.get('username') }} ({{ session.get('role', '')|upper }})
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end dropdown-menu-dark">
+                        {% if session.get('role', '')|upper == 'FACULTY' %}
+                        <li><a class="dropdown-item" href="{{ url_for('faculty.profile') }}"><i class="bi bi-person-badge me-2"></i> My Profile</a></li>
+                        {% elif session.get('role', '')|upper == 'HOD' %}
+                        <li><a class="dropdown-item" href="{{ url_for('hod.profile') }}"><i class="bi bi-person-badge me-2"></i> My Profile</a></li>
+                        {% endif %}
+                        <li><a class="dropdown-item" href="{{ url_for('auth.change_password') }}"><i class="bi bi-key me-2"></i> Change Password</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item text-danger" href="{{ url_for('auth.logout') }}"><i class="bi bi-box-arrow-right me-2"></i> Logout</a></li>
+                    </ul>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+
+    <!-- Role-Based Secondary Navigation Bar (Visible exclusively on authenticated portal pages) -->
+    {% if session.get('user_id') and not is_public_page %}
+        {% set current_role = session.get('role', '')|upper %}
+        {% if current_role == 'ADMIN' and (request.blueprint == 'admin' or request.path.startswith('/admin')) %}
+        <div class="bg-dark border-bottom border-secondary px-3 py-2">
+            <div class="container-fluid d-flex flex-wrap align-items-center gap-2">
+                <a href="{{ url_for('admin.dashboard') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/admin/dashboard' %}active{% endif %}"><i class="bi bi-speedometer2 me-1"></i> Dashboard</a>
+                <a href="{{ url_for('admin.students') }}" class="btn btn-sm btn-outline-warning {% if request.path.startswith('/admin/students') %}active{% endif %}"><i class="bi bi-mortarboard me-1"></i> Students</a>
+                <a href="{{ url_for('admin.faculty') }}" class="btn btn-sm btn-outline-warning {% if request.path.startswith('/admin/faculty') %}active{% endif %}"><i class="bi bi-person-workspace me-1"></i> Faculty</a>
+                <a href="{{ url_for('admin.hods') }}" class="btn btn-sm btn-outline-warning {% if request.path.startswith('/admin/hod') %}active{% endif %}"><i class="bi bi-star me-1"></i> HODs</a>
+                <a href="{{ url_for('admin.departments') }}" class="btn btn-sm btn-outline-warning {% if request.path.startswith('/admin/department') %}active{% endif %}"><i class="bi bi-building me-1"></i> Departments</a>
+                <a href="{{ url_for('admin.profiles') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/admin/profiles' %}active{% endif %}"><i class="bi bi-person-bounding-box me-1"></i> Profiles</a>
+                <a href="{{ url_for('admin.timetables') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/admin/timetables' %}active{% endif %}"><i class="bi bi-calendar3 me-1"></i> Timetable</a>
+                <a href="{{ url_for('admin.gps') }}" class="btn btn-sm btn-outline-info {% if request.path == '/admin/gps' %}active{% endif %}"><i class="bi bi-geo-alt me-1"></i> College GPS</a>
+                <a href="{{ url_for('admin.college_location') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/admin/college-location' %}active{% endif %}"><i class="bi bi-pin-map me-1"></i> Settings & Location</a>
+                <a href="{{ url_for('admin.audit_logs') }}" class="btn btn-sm btn-outline-secondary text-white {% if request.path == '/admin/audit-logs' %}active{% endif %}"><i class="bi bi-journal-text me-1"></i> Audit Logs</a>
+            </div>
+        </div>
+        {% elif current_role == 'HOD' and (request.blueprint == 'hod' or request.path.startswith('/hod')) %}
+        <div class="bg-dark border-bottom border-secondary px-3 py-2">
+            <div class="container-fluid d-flex flex-wrap align-items-center gap-2">
+                <a href="{{ url_for('hod.dashboard') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/hod/dashboard' %}active{% endif %}"><i class="bi bi-speedometer2 me-1"></i> Dashboard</a>
+                <a href="{{ url_for('hod.students') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/hod/students' %}active{% endif %}"><i class="bi bi-people me-1"></i> Dept Students</a>
+                <a href="{{ url_for('hod.faculty') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/hod/faculty' %}active{% endif %}"><i class="bi bi-person-workspace me-1"></i> Dept Faculty</a>
+                <a href="{{ url_for('hod.timetable') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/hod/timetable' %}active{% endif %}"><i class="bi bi-calendar3 me-1"></i> Timetable</a>
+                <a href="{{ url_for('hod.gps') }}" class="btn btn-sm btn-outline-info {% if request.path == '/hod/gps' %}active{% endif %}"><i class="bi bi-geo-alt me-1"></i> College GPS & Comm</a>
+                <a href="{{ url_for('hod.profile') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/hod/profile' %}active{% endif %}"><i class="bi bi-person-badge me-1"></i> My Profile</a>
+            </div>
+        </div>
+        {% elif current_role == 'FACULTY' and (request.blueprint == 'faculty' or request.path.startswith('/faculty')) %}
+        <div class="bg-dark border-bottom border-secondary px-3 py-2">
+            <div class="container-fluid d-flex flex-wrap align-items-center gap-2">
+                <a href="{{ url_for('faculty.dashboard') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/faculty/dashboard' %}active{% endif %}"><i class="bi bi-speedometer2 me-1"></i> Dashboard</a>
+                <a href="{{ url_for('faculty.students') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/faculty/students' %}active{% endif %}"><i class="bi bi-people me-1"></i> Students</a>
+                <a href="{{ url_for('faculty.attendance') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/faculty/attendance' %}active{% endif %}"><i class="bi bi-calendar-check me-1"></i> Mark Attendance</a>
+                <a href="{{ url_for('faculty.attendance_history') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/faculty/attendance/history' %}active{% endif %}"><i class="bi bi-clock-history me-1"></i> Attendance History</a>
+                <a href="{{ url_for('faculty.marks') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/faculty/marks' %}active{% endif %}"><i class="bi bi-award me-1"></i> Marks Entry</a>
+                <a href="{{ url_for('faculty.timetable') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/faculty/timetable' %}active{% endif %}"><i class="bi bi-calendar3 me-1"></i> Timetable</a>
+                <a href="{{ url_for('faculty.gps') }}" class="btn btn-sm btn-outline-info {% if request.path == '/faculty/gps' %}active{% endif %}"><i class="bi bi-geo-alt me-1"></i> College GPS & Comm</a>
+                <a href="{{ url_for('faculty.profile') }}" class="btn btn-sm btn-outline-warning {% if request.path == '/faculty/profile' %}active{% endif %}"><i class="bi bi-person-badge me-1"></i> My Profile</a>
+            </div>
+        </div>
+        {% elif current_role == 'STUDENT' and (request.blueprint == 'student' or request.path.startswith('/student')) %}
+        <div class="bg-dark border-bottom border-secondary px-3 py-2">
+            <div class="container-fluid d-flex flex-wrap align-items-center gap-2">
+                <a href="{{ url_for('student.dashboard') }}" class="btn btn-sm btn-gold active"><i class="bi bi-house-door-fill me-1"></i> Home</a>
+            </div>
+        </div>
+        {% endif %}
+    {% endif %}
+
+    <!-- Birthday Panel Modal -->
+    {% set today_birthdays = birthdays.today if (birthdays is mapping and 'today' in birthdays) else (birthdays if (birthdays is iterable and birthdays is not string and birthdays is not mapping) else []) %}
+    {% if today_birthdays and today_birthdays|length > 0 %}
+    <div class="modal fade" id="birthdayModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark text-white border-warning">
+                <div class="modal-header border-warning">
+                    <h5 class="modal-title text-warning fw-bold"><i class="bi bi-cake2-fill me-2"></i> Today's Birthdays (🎂 {{ today_birthdays|length }})</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <ul class="list-group list-group-flush">
+                        {% for b in today_birthdays %}
+                        <li class="list-group-item bg-transparent text-white border-secondary d-flex align-items-center justify-content-between p-3">
+                            <div class="d-flex align-items-center">
+                                {% if b.photo_path %}
+                                    <img src="{{ url_for('static', filename=b.photo_path) }}" class="rounded-circle me-3 border border-warning" width="48" height="48" alt="{{ b.name }}">
+                                {% else %}
+                                    <div class="rounded-circle bg-warning text-dark fw-bold d-flex align-items-center justify-content-center me-3" style="width: 48px; height: 48px;">
+                                        {{ b.name[:2]|upper }}
+                                    </div>
+                                {% endif %}
+                                <div>
+                                    <h6 class="mb-0 text-warning fw-bold">{{ b.name }}</h6>
+                                    <small class="text-white-50">{{ b.department.code }} - {{ b.year.year_name }} (Sec {{ b.section.section_name }})</small>
+                                </div>
+                            </div>
+                            <span class="badge bg-gold text-dark fw-bold"><i class="bi bi-gift-fill me-1"></i> Today!</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Flash Messages -->
+    <div class="container-fluid mt-3">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <!-- Main Content Container -->
+    <main class="container-fluid py-4">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- AI Assistant Floating Action Button & Drawer -->
+    {% if session.get('user_id') and not is_public_page %}
+    <div class="ai-drawer">
+        <button class="ai-fab" data-bs-toggle="offcanvas" data-bs-target="#aiOffcanvas" title="Ask Academic AI Assistant">
+            <i class="bi bi-robot"></i>
+        </button>
+    </div>
+
+    <div class="offcanvas offcanvas-end bg-dark text-white" tabindex="-1" id="aiOffcanvas" style="width: 420px; border-left: 1px solid var(--gold);">
+        <div class="offcanvas-header border-bottom border-warning">
+            <h5 class="offcanvas-title text-warning"><i class="bi bi-cpu-fill me-2"></i> AI Academic Assistant</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+        </div>
+        <div class="offcanvas-body d-flex flex-column">
+            <div id="aiChatBox" class="flex-grow-1 overflow-auto mb-3 pe-2" style="max-height: 500px;">
+                <div class="p-3 bg-secondary text-white rounded mb-2">
+                    Hello! I am your RBAC-aware Academic AI Assistant. Ask me about attendance, CGPA, low attendance students, or class stats.
+                </div>
+            </div>
+            <div class="input-group">
+                <input type="text" id="aiQueryInput" class="form-control bg-secondary text-white border-warning" placeholder="Type your query...">
+                <button id="aiSendBtn" class="btn btn-warning fw-bold"><i class="bi bi-send-fill"></i></button>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

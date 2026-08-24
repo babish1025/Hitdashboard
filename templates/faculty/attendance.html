@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}Daily Attendance Sheet - Faculty{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h3 class="fw-bold text-warning"><i class="bi bi-calendar-check-fill me-2"></i> Daily Attendance Marking Matrix</h3>
+        <p class="text-white-50">Select class parameters and record Present / Absent status.</p>
+    </div>
+</div>
+
+<!-- Class Selection Form -->
+<div class="glass-card p-4 mb-4">
+    <form method="GET" class="row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label text-warning">Department</label>
+            <select name="department_id" class="form-select bg-dark text-white border-warning">
+                {% for d in departments %}
+                    <option value="{{ d.id }}" {% if sel_dept == d.id %}selected{% endif %}>{{ d.code }} - {{ d.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-warning">Year</label>
+            <select name="year_id" class="form-select bg-dark text-white border-warning">
+                {% for y in years %}
+                    <option value="{{ y.id }}" {% if sel_year == y.id %}selected{% endif %}>{{ y.year_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-warning">Section</label>
+            <select name="section_id" class="form-select bg-dark text-white border-warning">
+                {% for s in sections %}
+                    <option value="{{ s.id }}" {% if sel_sec == s.id %}selected{% endif %}>Sec {{ s.section_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-gold w-100"><i class="bi bi-search me-1"></i> Load Student Roster</button>
+        </div>
+    </form>
+</div>
+
+{% if students %}
+<form method="POST">
+    <input type="hidden" name="department_id" value="{{ sel_dept }}">
+    <input type="hidden" name="year_id" value="{{ sel_year }}">
+    <input type="hidden" name="section_id" value="{{ sel_sec }}">
+
+    <div class="glass-card p-4 mb-4">
+        <div class="row g-3 mb-4 align-items-center">
+            <div class="col-md-4">
+                <label class="form-label text-warning fw-bold">Select Subject</label>
+                <select name="subject_id" class="form-select bg-dark text-white border-warning" required>
+                    {% for sub in subjects %}
+                        <option value="{{ sub.id }}">{{ sub.code }} - {{ sub.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label text-warning fw-bold">Attendance Date</label>
+                <input type="date" name="date" class="form-control bg-dark text-white border-warning" value="{{ now_date if now_date else '2026-08-20' }}" required>
+            </div>
+            <div class="col-md-4 text-end">
+                <button type="button" class="btn btn-sm btn-outline-success me-2" onclick="markAll('PRESENT')"><i class="bi bi-check-all"></i> Mark All Present</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="markAll('ABSENT')"><i class="bi bi-x-circle"></i> Mark All Absent</button>
+            </div>
+        </div>
+
+        <table class="table table-custom align-middle">
+            <thead>
+                <tr>
+                    <th>Reg No</th>
+                    <th>Student Name</th>
+                    <th>Attendance Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in students %}
+                <tr>
+                    <td><span class="badge bg-warning text-dark fw-bold">{{ s.register_no }}</span></td>
+                    <td class="fw-semibold">{{ s.name }}</td>
+                    <td>
+                        <div class="btn-group" role="group">
+                            <input type="radio" class="btn-check att-radio-present" name="attendance_{{ s.id }}" id="pres_{{ s.id }}" value="PRESENT" checked>
+                            <label class="btn btn-outline-success btn-sm" for="pres_{{ s.id }}">PRESENT</label>
+
+                            <input type="radio" class="btn-check att-radio-absent" name="attendance_{{ s.id }}" id="abs_{{ s.id }}" value="ABSENT">
+                            <label class="btn btn-outline-danger btn-sm" for="abs_{{ s.id }}">ABSENT</label>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="text-end mt-4">
+            <button type="submit" class="btn btn-gold py-2 px-5 fw-bold"><i class="bi bi-save-fill me-1"></i> Save Attendance Session</button>
+        </div>
+    </div>
+</form>
+{% endif %}
+
+{% block scripts %}
+<script>
+function markAll(status) {
+    if (status === 'PRESENT') {
+        document.querySelectorAll('.att-radio-present').forEach(r => r.checked = true);
+    } else {
+        document.querySelectorAll('.att-radio-absent').forEach(r => r.checked = true);
+    }
+}
+</script>
+{% endblock %}
+{% endblock %}

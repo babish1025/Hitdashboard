@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+
+{% block title %}Profile Management & Synchronization Hub - HIT Smart Academic Dashboard{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-12">
+        <h3 class="fw-bold text-white mb-1"><i class="bi bi-person-bounding-box text-warning me-2"></i> Profile & Photo Management Hub</h3>
+        <p class="text-white-50 mb-0">Centralized profile and canonical photo synchronization across Student, Faculty, and HOD portals</p>
+    </div>
+</div>
+
+<!-- Tabs for Student, Faculty, HOD Profiles -->
+<div class="glass-card p-4">
+    <ul class="nav nav-pills mb-4 border-bottom border-secondary pb-3" id="profileTabs" role="tablist">
+        <li class="nav-item me-2" role="presentation">
+            <button class="nav-link active btn btn-outline-warning" id="students-tab" data-bs-toggle="pill" data-bs-target="#students-pane" type="button" role="tab">
+                <i class="bi bi-mortarboard-fill me-1"></i> Student Profiles ({{ students|length }})
+            </button>
+        </li>
+        <li class="nav-item me-2" role="presentation">
+            <button class="nav-link btn btn-outline-primary" id="faculty-tab" data-bs-toggle="pill" data-bs-target="#faculty-pane" type="button" role="tab">
+                <i class="bi bi-person-workspace me-1"></i> Faculty Profiles ({{ faculty_members|length }})
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link btn btn-outline-success" id="hods-tab" data-bs-toggle="pill" data-bs-target="#hods-pane" type="button" role="tab">
+                <i class="bi bi-star-fill me-1"></i> HOD Profiles ({{ hods|length }})
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="profileTabContent">
+        <!-- Student Profiles Tab -->
+        <div class="tab-pane fade show active" id="students-pane" role="tabpanel">
+            <div class="table-responsive">
+                <table class="table table-dark table-hover table-custom align-middle">
+                    <thead>
+                        <tr>
+                            <th>Photo</th>
+                            <th>Reg No</th>
+                            <th>Name</th>
+                            <th>Department</th>
+                            <th>Contact / WhatsApp</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in students %}
+                        <tr>
+                            <td style="width: 70px;">
+                                {% if s.photo_path %}
+                                    <img src="{{ url_for('static', filename=s.photo_path) }}" class="rounded-circle border border-warning" width="48" height="48" style="object-fit: cover;" alt="{{ s.name }}">
+                                {% else %}
+                                    <div class="rounded-circle bg-secondary text-white fw-bold d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
+                                        {{ s.name[:1]|upper }}
+                                    </div>
+                                {% endif %}
+                            </td>
+                            <td class="fw-bold text-warning">{{ s.register_no }}</td>
+                            <td class="fw-bold text-white">{{ s.name }}</td>
+                            <td>{{ s.department.code }} - {{ s.year.year_name }}</td>
+                            <td>{{ s.parents.father_whatsapp if s.parents else '—' }}</td>
+                            <td>
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#uploadPhotoModal_student_{{ s.id }}">
+                                        <i class="bi bi-camera-fill me-1"></i> Photo
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#editInfoModal_student_{{ s.id }}">
+                                        <i class="bi bi-pencil me-1"></i> Edit Info
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <!-- Upload Photo Modal Student -->
+                        <div class="modal fade" id="uploadPhotoModal_student_{{ s.id }}" tabindex="-1">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content bg-dark text-white border-warning">
+                                    <form method="POST" action="{{ url_for('admin.profiles') }}" enctype="multipart/form-data">
+                                        <input type="hidden" name="action" value="photo">
+                                        <input type="hidden" name="target_type" value="student">
+                                        <input type="hidden" name="target_id" value="{{ s.id }}">
+                                        <div class="modal-header border-warning">
+                                            <h5 class="modal-title text-warning fw-bold">Manage Photo · {{ s.name }} ({{ s.register_no }})</h5>
+                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body p-4 text-center">
+                                            {% if s.photo_path %}
+                                                <img src="{{ url_for('static', filename=s.photo_path) }}" class="rounded-4 mb-3 border border-warning" width="120" height="120" style="object-fit: cover;">
+                                            {% else %}
+                                                <div class="rounded-4 bg-secondary text-white fw-bold d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 120px; height: 120px; font-size: 2.5rem;">
+                                                    {{ s.name[:1]|upper }}
+                                                </div>
+                                            {% endif %}
+                                            <div class="mb-3 text-start">
+                                                <label class="form-label text-warning small fw-bold">Upload New Photo (JPG, PNG, WEBP)</label>
+                                                <input type="file" name="photo" class="form-control bg-secondary text-white border-0" accept=".jpg,.jpeg,.png,.webp" required>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer border-warning d-flex justify-content-between">
+                                            {% if s.photo_path %}
+                                            <button type="submit" form="removePhotoForm_student_{{ s.id }}" class="btn btn-sm btn-outline-danger">
+                                                <i class="bi bi-trash me-1"></i> Remove Photo
+                                            </button>
+                                            {% else %}<div></div>{% endif %}
+                                            <button type="submit" class="btn btn-warning fw-bold">Save Photo</button>
+                                        </div>
+                                    </form>
+                                    <form id="removePhotoForm_student_{{ s.id }}" method="POST" action="{{ url_for('admin.profiles') }}">
+                                        <input type="hidden" name="action" value="remove_photo">
+                                        <input type="hidden" name="target_type" value="student">
+                                        <input type="hidden" name="target_id" value="{{ s.id }}">
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Edit Info Modal Student -->
+                        <div class="modal fade" id="editInfoModal_student_{{ s.id }}" tabindex="-1">
+                            <div class="modal-dialog modal-lg modal-dialog-centered">
+                                <div class="modal-content bg-dark text-white border-warning">
+                                    <form method="POST" action="{{ url_for('admin.profiles') }}">
+                                        <input type="hidden" name="action" value="edit_info">
+                                        <input type="hidden" name="target_type" value="student">
+                                        <input type="hidden" name="target_id" value="{{ s.id }}">
+                                        <div class="modal-header border-warning">
+                                            <h5 class="modal-title text-warning fw-bold">Edit Student Profile · {{ s.register_no }}</h5>
+                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body p-4">
+                                            <div class="row g-3">
+                                                <div class="col-md-6">
+                                                    <label class="form-label text-warning small fw-bold">Full Name</label>
+                                                    <input type="text" name="name" class="form-control bg-secondary text-white border-0" value="{{ s.name }}" required>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <label class="form-label text-warning small fw-bold">WhatsApp / Mobile</label>
+                                                    <input type="text" name="whatsapp" class="form-control bg-secondary text-white border-0" value="{{ s.parents.father_whatsapp if s.parents else '' }}">
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <label class="form-label text-warning small fw-bold">Student Type</label>
+                                                    <select name="student_type" class="form-select bg-secondary text-white border-0">
+                                                        <option value="Day Scholar" {% if s.student_type == 'Day Scholar' %}selected{% endif %}>Day Scholar</option>
+                                                        <option value="Hosteller" {% if s.student_type == 'Hosteller' %}selected{% endif %}>Hosteller</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <label class="form-label text-warning small fw-bold">Blood Group</label>
+                                                    <input type="text" name="blood_group" class="form-control bg-secondary text-white border-0" value="{{ s.blood_group }}">
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer border-warning">
+                                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                            <button type="submit" class="btn btn-warning fw-bold">Synchronize Profile</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Faculty Profiles Tab -->
+        <div class="tab-pane fade" id="faculty-pane" role="tabpanel">
+            <div class="table-responsive">
+                <table class="table table-dark table-hover table-custom align-middle">
+                    <thead>
+                        <tr>
+                            <th>Photo</th>
+                            <th>Faculty ID</th>
+                            <th>Name</th>
+                            <th>Department</th>
+                            <th>Designation</th>
+                            <th>Mobile</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for f in faculty_members %}
+                        <tr>
+                            <td style="width: 70px;">
+                                {% if f.photo_path %}
+                                    <img src="{{ url_for('static', filename=f.photo_path) }}" class="rounded-circle border border-primary" width="48" height="48" style="object-fit: cover;" alt="{{ f.name }}">
+                                {% else %}
+                                    <div class="rounded-circle bg-secondary text-white fw-bold d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
+                                        {{ f.name[:1]|upper }}
+                                    </div>
+                                {% endif %}
+                            </td>
+                            <td class="fw-bold text-primary">{{ f.faculty_id_code }}</td>
+                            <td class="fw-bold text-white">{{ f.name }}</td>
+                            <td>{{ f.department.code }}</td>
+                            <td>{{ f.designation }}</td>
+                            <td>{{ f.mobile }}</td>
+                            <td>
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#uploadPhotoModal_fac_{{ f.id }}">
+                                        <i class="bi bi-camera-fill me-1"></i> Photo
+                                    </button>
+                                    <a href="{{ url_for('admin.faculty_profile', faculty_id=f.id) }}" class="btn btn-sm btn-outline-info">
+                                        <i class="bi bi-eye me-1"></i> Profile
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <!-- Upload Photo Modal Faculty -->
+                        <div class="modal fade" id="uploadPhotoModal_fac_{{ f.id }}" tabindex="-1">
+                            <div class="modal-dialog modal-dialog-centered">
+                                <div class="modal-content bg-dark text-white border-warning">
+                                    <form method="POST" action="{{ url_for('admin.profiles') }}" enctype="multipart/form-data">
+                                        <input type="hidden" name="action" value="photo">
+                                        <input type="hidden" name="target_type" value="faculty">
+                                        <input type="hidden" name="target_id" value="{{ f.id }}">
+                                        <div class="modal-header border-warning">
+                                            <h5 class="modal-title text-warning fw-bold">Manage Photo · {{ f.name }}</h5>
+                                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body p-4 text-center">
+                                            {% if f.photo_path %}
+                                                <img src="{{ url_for('static', filename=f.photo_path) }}" class="rounded-4 mb-3 border border-warning" width="120" height="120" style="object-fit: cover;">
+                                            {% else %}
+                                                <div class="rounded-4 bg-secondary text-white fw-bold d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 120px; height: 120px; font-size: 2.5rem;">
+                                                    {{ f.name[:1]|upper }}
+                                                </div>
+                                            {% endif %}
+                                            <div class="mb-3 text-start">
+                                                <label class="form-label text-warning small fw-bold">Upload New Photo (JPG, PNG, WEBP)</label>
+                                                <input type="file" name="photo" class="form-control bg-secondary text-white border-0" accept=".jpg,.jpeg,.png,.webp" required>
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer border-warning d-flex justify-content-between">
+                                            {% if f.photo_path %}
+                                            <button type="submit" form="removePhotoForm_fac_{{ f.id }}" class="btn btn-sm btn-outline-danger">
+                                                <i class="bi bi-trash me-1"></i> Remove Photo
+                                            </button>
+                                            {% else %}<div></div>{% endif %}
+                                            <button type="submit" class="btn btn-warning fw-bold">Save Photo</button>
+                                        </div>
+                                    </form>
+                                    <form id="removePhotoForm_fac_{{ f.id }}" method="POST" action="{{ url_for('admin.profiles') }}">
+                                        <input type="hidden" name="action" value="remove_photo">
+                                        <input type="hidden" name="target_type" value="faculty">
+                                        <input type="hidden" name="target_id" value="{{ f.id }}">
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- HOD Profiles Tab -->
+        <div class="tab-pane fade" id="hods-pane" role="tabpanel">
+            <div class="table-responsive">
+                <table class="table table-dark table-hover table-custom align-middle">
+                    <thead>
+                        <tr>
+                            <th>Photo</th>
+                            <th>HOD Name</th>
+                            <th>Faculty ID</th>
+                            <th>Department</th>
+                            <th>Mobile</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for h in hods %}
+                        <tr>
+                            <td style="width: 70px;">
+                                {% if h.photo_path %}
+                                    <img src="{{ url_for('static', filename=h.photo_path) }}" class="rounded-circle border border-success" width="48" height="48" style="object-fit: cover;" alt="{{ h.name }}">
+                                {% else %}
+                                    <div class="rounded-circle bg-success text-dark fw-bold d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
+                                        {{ h.name[:1]|upper }}
+                                    </div>
+                                {% endif %}
+                            </td>
+                            <td class="fw-bold text-white">{{ h.name }}</td>
+                            <td class="text-warning">{{ h.faculty_id_code }}</td>
+                            <td><span class="badge bg-gold text-dark fw-bold">{{ h.department.code }}</span> - {{ h.department.name }}</td>
+                            <td>{{ h.mobile }}</td>
+                            <td>
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#uploadPhotoModal_fac_{{ h.id }}">
+                                        <i class="bi bi-camera-fill me-1"></i> Photo
+                                    </button>
+                                    <a href="{{ url_for('admin.hod_profile', faculty_id=h.id) }}" class="btn btn-sm btn-outline-info">
+                                        <i class="bi bi-eye me-1"></i> Profile
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

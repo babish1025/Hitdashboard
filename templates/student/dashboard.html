@@ -1,0 +1,925 @@
+{% extends "base.html" %}
+
+{% block title %}Student Academic Portal - {{ student.name }} ({{ student.register_no }}){% endblock %}
+
+{% block content %}
+<!-- =========================================================
+     1. STUDENT PROFILE HEADER
+     ========================================================= -->
+<div class="glass-card p-4 mb-4 border-glow">
+    <div class="row align-items-center g-3">
+        <!-- Avatar / Photo -->
+        <div class="col-auto">
+            {% if student.photo_path %}
+                <img src="{{ url_for('static', filename=student.photo_path) }}" 
+                     class="rounded-circle border border-3 border-warning shadow-lg student-avatar-img" 
+                     width="96" height="96" alt="{{ student.name }}"
+                     onerror="this.style.display='none'; document.getElementById('fallbackAvatar').style.display='flex';">
+                <div id="fallbackAvatar" class="avatar-initials rounded-circle border border-3 border-warning shadow-lg" style="display: none;">
+                    {{ student.name[:2]|upper }}
+                </div>
+            {% else %}
+                <div class="avatar-initials rounded-circle border border-3 border-warning shadow-lg">
+                    {{ student.name[:2]|upper }}
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Student Core Identity -->
+        <div class="col-md-7 col-lg-8">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <h3 class="fw-bold text-white mb-0">{{ student.name }}</h3>
+                <span class="badge bg-gold text-dark fw-bold px-2 py-1">{{ student.register_no }}</span>
+                {% if student.is_discontinued %}
+                    <span class="badge bg-danger"><i class="bi bi-slash-circle me-1"></i> Discontinued</span>
+                {% else %}
+                    <span class="badge bg-success"><i class="bi bi-check-circle-fill me-1"></i> Active Enrolled</span>
+                {% endif %}
+                <span class="badge bg-dark border border-secondary text-white-50">{{ student.student_type }}</span>
+            </div>
+            
+            <p class="text-white-50 mb-2 small">
+                <strong class="text-warning">{{ student.department.name }}</strong> ({{ student.department.code }}) &bull; 
+                {{ student.year.year_name }} &bull; Section {{ student.section.section_name }} &bull; Semester {{ student.semester or 3 }} &bull; Batch {{ batch_str }}
+            </p>
+
+            <div class="d-flex flex-wrap gap-2">
+                <span class="badge bg-dark border border-secondary">
+                    <i class="bi bi-calendar3 me-1 text-warning"></i> DOB: {{ student.dob.strftime('%d %b %Y') if student.dob else '-' }}
+                </span>
+                <span class="badge bg-dark border border-secondary">
+                    <i class="bi bi-award-fill me-1 text-info"></i> CGPA: <strong class="text-white">{{ student.cgpa }}</strong>
+                </span>
+                <span class="badge {% if att_overall.status == 'CRITICAL' %}bg-danger{% elif att_overall.status == 'WARNING' %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                    <i class="bi bi-clock-history me-1"></i> Attendance: <strong>{{ att_overall.percentage }}%</strong>
+                </span>
+            </div>
+        </div>
+
+        <!-- Quick Top Action Buttons -->
+        <div class="col-md-12 col-lg-3 text-lg-end d-flex flex-wrap gap-2 justify-content-lg-end">
+            {% if comm_addr %}
+                <a href="https://www.google.com/maps/dir/?api=1&origin=Hindusthan+Institute+of+Technology+Coimbatore&destination={{ comm_addr|urlencode }}" 
+                   target="_blank" id="getDirectionsBtn" class="btn btn-outline-info btn-sm">
+                    <i class="bi bi-geo-alt-fill me-1"></i> Map Route
+                </a>
+            {% endif %}
+            <a href="https://wa.me/91{{ student.parents.father_whatsapp if student.parents and student.parents.father_whatsapp else (student.mobile or '9876543210') }}" 
+               target="_blank" class="btn btn-outline-success btn-sm whatsapp-click-btn">
+                <i class="bi bi-whatsapp me-1"></i> Parent Chat
+            </a>
+            <button class="btn btn-gold btn-sm" data-bs-toggle="modal" data-bs-target="#leaveModal">
+                <i class="bi bi-pencil-square me-1"></i> Apply Leave
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- =========================================================
+     2. QUICK STATISTICS CARDS (8 KPI GRID)
+     ========================================================= -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-lg-3">
+        <div class="glass-card kpi-card purple p-3 text-center h-100">
+            <span class="kpi-label"><i class="bi bi-mortarboard me-1"></i> Current Semester</span>
+            <div class="kpi-value text-purple">{{ quick_stats.current_semester }}</div>
+            <small class="text-white-50">Year {{ student.year.year_number }} &bull; Sec {{ student.section.section_name }}</small>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-lg-3">
+        <div class="glass-card kpi-card gold p-3 text-center h-100">
+            <span class="kpi-label"><i class="bi bi-stars me-1"></i> Cumulative CGPA</span>
+            <div class="kpi-value text-gold">{{ quick_stats.cgpa }}</div>
+            <small class="text-white-50">Scale of 10.0</small>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-lg-3">
+        <div class="glass-card kpi-card {% if att_overall.status == 'CRITICAL' %}red{% elif att_overall.status == 'WARNING' %}gold{% else %}green{% endif %} p-3 text-center h-100">
+            <span class="kpi-label"><i class="bi bi-pie-chart-fill me-1"></i> Overall Attendance</span>
+            <div class="kpi-value {% if att_overall.status == 'CRITICAL' %}text-danger{% elif att_overall.status == 'WARNING' %}text-warning{% else %}text-success{% endif %}">
+                {{ quick_stats.attendance_percentage }}%
+            </div>
+            <small class="text-white-50">{{ att_overall.present }} / {{ att_overall.total }} classes</small>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-lg-3">
+        <div class="glass-card kpi-card blue p-3 text-center h-100">
+            <span class="kpi-label"><i class="bi bi-journal-bookmark-fill me-1"></i> Total Subjects</span>
+            <div class="kpi-value text-blue">{{ quick_stats.total_subjects }}</div>
+            <small class="text-white-50">Theory & Practical</small>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-lg-3">
+        <div class="glass-card kpi-card green p-3 text-center h-100">
+            <span class="kpi-label"><i class="bi bi-check2-all me-1"></i> Completed Asgs</span>
+            <div class="kpi-value text-success">{{ quick_stats.completed_assignments }}</div>
+            <small class="text-white-50">Submitted & Graded</small>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-lg-3">
+        <div class="glass-card kpi-card gold p-3 text-center h-100">
+            <span class="kpi-label"><i class="bi bi-clock-fill me-1"></i> Pending Asgs</span>
+            <div class="kpi-value text-warning">{{ quick_stats.pending_assignments }}</div>
+            <small class="text-white-50">Action required</small>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-lg-3">
+        <div class="glass-card kpi-card purple p-3 text-center h-100">
+            <span class="kpi-label"><i class="bi bi-file-earmark-text-fill me-1"></i> Marksheets</span>
+            <div class="kpi-value text-purple">{{ quick_stats.available_marksheets }}</div>
+            <small class="text-white-50">Published Semesters</small>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-lg-3">
+        <div class="glass-card kpi-card blue p-3 text-center h-100">
+            <span class="kpi-label"><i class="bi bi-megaphone-fill me-1"></i> Announcements</span>
+            <div class="kpi-value text-cyan">{{ quick_stats.unread_announcements }}</div>
+            <small class="text-white-50">Circulars & Notices</small>
+        </div>
+    </div>
+</div>
+
+<!-- =========================================================
+     3. TABBED PERSONAL & ACADEMIC DETAILS
+     ========================================================= -->
+<div class="glass-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold text-warning mb-0">
+            <i class="bi bi-person-lines-fill me-2"></i> Student Records & Administrative Profile
+        </h5>
+        <!-- Aadhaar Privacy Vault -->
+        <div class="d-flex align-items-center gap-2 mt-2 mt-sm-0">
+            <span class="badge bg-dark border border-warning text-white p-2">
+                <i class="bi bi-shield-lock-fill text-warning me-1"></i> Aadhaar: 
+                <span id="aadhaarDisplay" class="fw-bold text-gold">XXXX-XXXX-{{ student.aadhaar_no[-4:] if student.aadhaar_no else '1234' }}</span>
+            </span>
+            <button id="revealAadhaarBtn" data-student-id="{{ student.id }}" class="btn btn-sm btn-outline-warning">
+                <i class="bi bi-eye-fill"></i> Reveal
+            </button>
+        </div>
+    </div>
+
+    <!-- Nav Tabs -->
+    <ul class="nav nav-pills custom-pills mb-3" id="profileTab" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="basic-tab" data-bs-toggle="pill" data-bs-target="#basic-info" type="button" role="tab">
+                <i class="bi bi-person-fill me-1"></i> Basic Info
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="contact-tab" data-bs-toggle="pill" data-bs-target="#contact-info" type="button" role="tab">
+                <i class="bi bi-geo-alt-fill me-1"></i> Contact & Addresses
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="parent-tab" data-bs-toggle="pill" data-bs-target="#parent-info" type="button" role="tab">
+                <i class="bi bi-people-fill me-1"></i> Parent & Guardian
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="academic-tab" data-bs-toggle="pill" data-bs-target="#academic-info" type="button" role="tab">
+                <i class="bi bi-mortarboard-fill me-1"></i> Academic & Admission
+            </button>
+        </li>
+    </ul>
+
+    <!-- Tab Contents -->
+    <div class="tab-content pt-2" id="profileTabContent">
+        <!-- Basic Info Tab -->
+        <div class="tab-pane fade show active" id="basic-info" role="tabpanel">
+            <div class="row g-3">
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">Full Name</small>
+                    <strong class="text-white">{{ student.name }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">Register Number</small>
+                    <strong class="text-gold">{{ student.register_no }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">Date of Birth</small>
+                    <strong class="text-white">{{ student.dob.strftime('%d-%m-%Y') if student.dob else '-' }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">Gender & Blood Group</small>
+                    <strong class="text-white">{{ student.gender }} &bull; {{ student.blood_group }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">Community</small>
+                    <strong class="text-white">{{ student.community or 'BC' }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">Admission Quota</small>
+                    <strong class="text-white">{{ student.quota }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">Residence Type</small>
+                    <strong class="text-white">{{ student.student_type }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">Hostel / Room</small>
+                    <strong class="text-white">{{ student.hostel_name or 'Day Scholar' }} {% if student.room_no %}(Room: {{ student.room_no }}){% endif %}</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contact Info Tab -->
+        <div class="tab-pane fade" id="contact-info" role="tabpanel">
+            <div class="row g-3">
+                <div class="col-sm-6 col-md-4">
+                    <small class="text-white-50 d-block">Student Contact Number</small>
+                    <strong class="text-white">{{ student.mobile or student.parents.father_mobile if student.parents else '-' }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-4">
+                    <small class="text-white-50 d-block">Parent WhatsApp Number</small>
+                    <strong class="text-success"><i class="bi bi-whatsapp me-1"></i> +91 {{ student.parents.father_whatsapp if student.parents else '9876543210' }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-4">
+                    <small class="text-white-50 d-block">Official Email</small>
+                    <strong class="text-white">{{ student.email or (student.register_no|lower ~ '@hit.edu.in') }}</strong>
+                </div>
+                <div class="col-md-6">
+                    <small class="text-white-50 d-block">Communication Address</small>
+                    <span class="text-white">{{ comm_addr if comm_addr else '-' }}</span>
+                </div>
+                <div class="col-md-6">
+                    <small class="text-white-50 d-block">Permanent Address</small>
+                    <span class="text-white">{{ perm_addr if perm_addr else '-' }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Parent & Guardian Tab -->
+        <div class="tab-pane fade" id="parent-info" role="tabpanel">
+            <div class="row g-3">
+                <div class="col-sm-6 col-md-4">
+                    <small class="text-white-50 d-block">Father's Name & Occupation</small>
+                    <strong class="text-white">{{ student.parents.father_name if student.parents else '-' }} ({{ student.parents.father_occupation if student.parents else '-' }})</strong>
+                </div>
+                <div class="col-sm-6 col-md-4">
+                    <small class="text-white-50 d-block">Father's Mobile</small>
+                    <strong class="text-white">{{ student.parents.father_mobile if student.parents else '-' }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-4">
+                    <small class="text-white-50 d-block">Mother's Name & Occupation</small>
+                    <strong class="text-white">{{ student.parents.mother_name if student.parents else '-' }} ({{ student.parents.mother_occupation if student.parents else '-' }})</strong>
+                </div>
+                <div class="col-sm-6 col-md-4">
+                    <small class="text-white-50 d-block">Mother's Mobile</small>
+                    <strong class="text-white">{{ student.parents.mother_mobile if student.parents else '-' }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-4">
+                    <small class="text-white-50 d-block">Guardian Name</small>
+                    <strong class="text-white">{{ student.parents.guardian_name if student.parents and student.parents.guardian_name else 'N/A' }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-4">
+                    <small class="text-white-50 d-block">Guardian Contact</small>
+                    <strong class="text-white">{{ student.parents.guardian_mobile if student.parents and student.parents.guardian_mobile else 'N/A' }}</strong>
+                </div>
+            </div>
+        </div>
+
+        <!-- Academic & Admission Tab -->
+        <div class="tab-pane fade" id="academic-info" role="tabpanel">
+            <div class="row g-3">
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">Department</small>
+                    <strong class="text-white">{{ student.department.name }} ({{ student.department.code }})</strong>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">Degree & Programme</small>
+                    <strong class="text-white">{{ student.degree or 'B.E.' }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">Batch & Academic Year</small>
+                    <strong class="text-white">{{ batch_str }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">Year & Semester & Section</small>
+                    <strong class="text-white">{{ student.year.year_name }} &bull; Sem {{ student.semester or 3 }} &bull; Sec {{ student.section.section_name }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">Admission Number</small>
+                    <strong class="text-white">{{ student.admission_no or '-' }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">Date of Joining College</small>
+                    <strong class="text-white">{{ student.admission_date.strftime('%d-%m-%Y') if student.admission_date else '01-06-2025' }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">Admission Category</small>
+                    <strong class="text-white">{{ student.admission_category or 'Regular' }}</strong>
+                </div>
+                <div class="col-sm-6 col-md-3">
+                    <small class="text-white-50 d-block">College ID Card</small>
+                    <strong class="text-gold">{{ student.college_id_card or ('HIT-ID-' ~ student.register_no) }}</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =========================================================
+     4. ATTENDANCE SECTION & SUBJECT BREAKDOWN
+     ========================================================= -->
+<div class="row g-4 mb-4">
+    <!-- Overall Gauge Card -->
+    <div class="col-lg-4">
+        <div class="glass-card p-4 text-center h-100 d-flex flex-column justify-content-between">
+            <div>
+                <h5 class="fw-bold text-warning mb-3"><i class="bi bi-speedometer2 me-2"></i> Attendance Gauge</h5>
+                <div class="attendance-circle my-3">
+                    <h1 class="display-3 fw-bold mb-0 {% if att_overall.status == 'CRITICAL' %}text-danger{% elif att_overall.status == 'WARNING' %}text-warning{% else %}text-success{% endif %}">
+                        {{ att_overall.percentage }}%
+                    </h1>
+                    <small class="text-white-50">Overall Standing</small>
+                </div>
+
+                <div class="row g-2 text-center mb-3">
+                    <div class="col-6">
+                        <div class="p-2 rounded bg-dark border border-secondary">
+                            <small class="text-white-50 d-block">Present Days</small>
+                            <strong class="text-success fs-5">{{ att_overall.present }}</strong>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-2 rounded bg-dark border border-secondary">
+                            <small class="text-white-50 d-block">Absent Days</small>
+                            <strong class="text-danger fs-5">{{ att_overall.absent }}</strong>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-2 rounded bg-dark border border-secondary">
+                            <small class="text-white-50 d-block">On-Duty (OD)</small>
+                            <strong class="text-info fs-5">{{ att_overall.od }}</strong>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="p-2 rounded bg-dark border border-secondary">
+                            <small class="text-white-50 d-block">Total Working</small>
+                            <strong class="text-white fs-5">{{ att_overall.total }}</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {% if att_overall.status == 'CRITICAL' %}
+                <div class="alert alert-danger mb-0 py-2 small fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i> CRITICAL: Attendance below 65%!</div>
+            {% elif att_overall.status == 'WARNING' %}
+                <div class="alert alert-warning mb-0 py-2 small fw-bold"><i class="bi bi-exclamation-circle-fill me-1"></i> WARNING: Attendance below 75% requirement!</div>
+            {% else %}
+                <div class="alert alert-success mb-0 py-2 small fw-bold"><i class="bi bi-check-circle-fill me-1"></i> Good Standing (>= 75%)</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Subject-Wise Attendance Breakdown Table -->
+    <div class="col-lg-8">
+        <div class="glass-card p-4 h-100">
+            <h5 class="fw-bold text-warning mb-3"><i class="bi bi-book-half me-2"></i> Subject-Wise Attendance Performance</h5>
+            <div class="table-responsive">
+                <table class="table table-custom align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Subject</th>
+                            <th>Attended / Total</th>
+                            <th style="min-width: 140px;">Progress</th>
+                            <th>Percentage</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sub in att_subjects %}
+                        <tr>
+                            <td>
+                                <strong class="text-white">{{ sub.name }}</strong>
+                                <small class="d-block text-gold">{{ sub.code }}</small>
+                            </td>
+                            <td>{{ sub.present + sub.od }} / {{ sub.total }}</td>
+                            <td>
+                                <div class="progress" style="height: 8px;">
+                                    <div class="progress-bar {% if sub.critical %}bg-danger{% elif sub.warning %}bg-warning{% else %}bg-success{% endif %}" 
+                                         role="progressbar" style="width: {{ sub.percentage }}%;"></div>
+                                </div>
+                            </td>
+                            <td class="fw-bold {% if sub.critical %}text-danger{% elif sub.warning %}text-warning{% else %}text-success{% endif %}">
+                                {{ sub.percentage }}%
+                            </td>
+                            <td>
+                                {% if sub.critical %}
+                                    <span class="badge bg-danger">Critical (&lt;65%)</span>
+                                {% elif sub.warning %}
+                                    <span class="badge bg-warning text-dark">Warning (&lt;75%)</span>
+                                {% else %}
+                                    <span class="badge bg-success">Normal</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center text-white-50 py-3">No attendance records found for this semester.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =========================================================
+     5. TODAY'S LIVE CLASSES SCHEDULE
+     ========================================================= -->
+<div class="glass-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold text-warning mb-0">
+            <i class="bi bi-calendar-event-fill me-2"></i> Today's Schedule ({{ today_schedule.day_name }})
+        </h5>
+        {% if today_schedule.current_class %}
+            <span class="badge bg-danger animate-pulse px-3 py-2">
+                <i class="bi bi-broadcast me-1"></i> ONGOING NOW: {{ today_schedule.current_class.subject_name }} (Room: {{ today_schedule.current_class.room_no }})
+            </span>
+        {% elif today_schedule.next_class %}
+            <span class="badge bg-info text-dark px-3 py-2">
+                <i class="bi bi-clock me-1"></i> UP NEXT: {{ today_schedule.next_class.subject_name }} ({{ today_schedule.next_class.start_time }})
+            </span>
+        {% endif %}
+    </div>
+
+    {% if today_schedule.is_holiday %}
+        <div class="alert alert-secondary text-center py-4 mb-0">
+            <i class="bi bi-cup-hot-fill fs-2 text-warning d-block mb-2"></i>
+            <strong>Happy Sunday!</strong> No regular classes scheduled for today.
+        </div>
+    {% elif not today_schedule.has_timetable or today_schedule.timeline|length == 0 %}
+        <div class="alert alert-secondary text-center py-4 mb-0">
+            <i class="bi bi-info-circle-fill fs-2 text-info d-block mb-2"></i>
+            No timetable has been assigned for your class.
+        </div>
+    {% else %}
+        <div class="row g-2">
+            {% for slot in today_schedule.timeline %}
+                <div class="col-12 col-md-6 col-lg">
+                    {% if slot.is_break %}
+                        <div class="p-3 rounded text-center border border-secondary bg-dark text-white-50 h-100">
+                            <small class="d-block text-warning fw-bold">{{ slot.label }}</small>
+                            <span class="small">{{ slot.start_time }} - {{ slot.end_time }}</span>
+                        </div>
+                    {% else %}
+                        <div class="p-3 rounded border h-100 {% if slot.status == 'ongoing' %}border-warning bg-warning bg-opacity-10 shadow-lg{% elif slot.status == 'next' %}border-info bg-info bg-opacity-10{% elif slot.status == 'completed' %}border-secondary bg-dark opacity-75{% else %}border-secondary bg-dark{% endif %}">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="badge bg-secondary small">P{{ slot.period_number }}</span>
+                                <span class="badge {% if slot.status == 'ongoing' %}bg-warning text-dark fw-bold{% elif slot.status == 'next' %}bg-info text-dark{% else %}bg-dark border border-secondary text-white-50{% endif %} small">
+                                    {{ slot.status|capitalize }}
+                                </span>
+                            </div>
+                            <h6 class="fw-bold text-white mb-1 text-truncate" title="{{ slot.subject_name }}">{{ slot.subject_code }}</h6>
+                            <small class="text-white-50 d-block text-truncate">{{ slot.subject_name }}</small>
+                            <small class="text-gold d-block"><i class="bi bi-geo-alt"></i> {{ slot.room_no }}</small>
+                            <small class="text-white-50">{{ slot.start_time }} - {{ slot.end_time }}</small>
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+</div>
+
+<!-- =========================================================
+     6. WEEKLY TIMETABLE MATRIX (MON - SAT)
+     ========================================================= -->
+<div class="glass-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold text-warning mb-0">
+            <i class="bi bi-calendar3-week-fill me-2"></i> Weekly Class Timetable (Monday &ndash; Saturday)
+        </h5>
+        <small class="text-white-50"><i class="bi bi-hand-index-thumb me-1"></i> Click on any subject period for detailed view</small>
+    </div>
+
+    {% if not weekly_timetable.has_timetable %}
+        <div class="alert alert-secondary text-center py-4 mb-0">
+            <i class="bi bi-calendar-x fs-2 text-warning d-block mb-2"></i>
+            <strong>No timetable has been assigned for your class.</strong>
+        </div>
+    {% else %}
+        <div class="table-responsive">
+            <table class="table table-bordered table-dark table-hover align-middle text-center timetable-table mb-0">
+                <thead>
+                    <tr class="border-warning">
+                        <th style="width: 100px;">Day</th>
+                        <th>Period 1<br><small class="text-white-50">09:00-09:50</small></th>
+                        <th>Period 2<br><small class="text-white-50">09:50-10:40</small></th>
+                        <th class="bg-secondary text-white-50"><small>Tea Break<br>10:40-11:00</small></th>
+                        <th>Period 3<br><small class="text-white-50">11:00-11:50</small></th>
+                        <th>Period 4<br><small class="text-white-50">11:50-12:40</small></th>
+                        <th class="bg-secondary text-white-50"><small>Lunch Break<br>12:40-01:30</small></th>
+                        <th>Period 5<br><small class="text-white-50">01:30-02:20</small></th>
+                        <th>Period 6<br><small class="text-white-50">02:20-03:10</small></th>
+                        <th>Period 7<br><small class="text-white-50">03:10-04:00</small></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for day in weekly_timetable.days %}
+                    <tr>
+                        <th class="text-warning bg-dark align-middle">{{ day }}</th>
+                        {% for slot in weekly_timetable.grid[day] %}
+                            {% if slot.is_break %}
+                                <td class="bg-dark text-white-50 align-middle small p-1">
+                                    <span class="vertical-text">{{ slot.label }}</span>
+                                </td>
+                            {% else %}
+                                <td class="timetable-cell align-middle p-2 {% if slot.subject_id %}tt-slot-clickable{% endif %}"
+                                    {% if slot.subject_id %}data-subject-id="{{ slot.subject_id }}"{% endif %}>
+                                    <strong class="text-warning d-block">{{ slot.subject_code }}</strong>
+                                    <small class="text-white-50 d-block text-truncate" style="max-width: 110px;">{{ slot.subject_name }}</small>
+                                    <span class="badge bg-secondary p-1 mt-1" style="font-size: 10px;">{{ slot.room_no }}</span>
+                                </td>
+                            {% endif %}
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+</div>
+
+<!-- =========================================================
+     7. MARKS & EXAMINATION RESULTS
+     ========================================================= -->
+<div class="glass-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold text-warning mb-0">
+            <i class="bi bi-award-fill me-2"></i> Internal Assessments & Semester Examination Results
+        </h5>
+        <div class="d-flex gap-2">
+            <span class="badge bg-dark border border-secondary text-white">Credits Earned: {{ marks_data.total_credits }}</span>
+            <span class="badge bg-info text-dark fw-bold">Average: {{ marks_data.overall_percentage }}%</span>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-custom align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Subject Code & Name</th>
+                    <th>Credits</th>
+                    <th>IA 1 (100)</th>
+                    <th>IA 2 (100)</th>
+                    <th>Model Exam</th>
+                    <th>Assignment</th>
+                    <th>Practical</th>
+                    <th>Grade / Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sub in marks_data.by_subject %}
+                <tr>
+                    <td>
+                        <strong class="text-white">{{ sub.name }}</strong>
+                        <small class="d-block text-gold">{{ sub.code }}</small>
+                    </td>
+                    <td><span class="badge bg-secondary">{{ sub.credits }}</span></td>
+                    <td>
+                        {% if sub.ia1 %}
+                            <strong class="text-white">{{ sub.ia1.obtained }}</strong>
+                        {% else %}
+                            <span class="text-white-50">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if sub.ia2 %}
+                            <strong class="text-white">{{ sub.ia2.obtained }}</strong>
+                        {% else %}
+                            <span class="text-white-50">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if sub.model %}
+                            <strong class="text-white">{{ sub.model.obtained }}</strong>
+                        {% else %}
+                            <span class="text-white-50">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if sub.assignment %}
+                            <span class="text-info">{{ sub.assignment.obtained }} / {{ sub.assignment.max }}</span>
+                        {% else %}
+                            <span class="text-white-50">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if sub.practical %}
+                            <span class="text-success fw-bold">{{ sub.practical.obtained }}</span>
+                        {% else %}
+                            <span class="text-white-50">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if sub.grade and sub.grade != 'Result not published' %}
+                            <span class="badge bg-success fs-6">{{ sub.grade }}</span>
+                        {% else %}
+                            <span class="badge bg-dark border border-secondary text-white-50">Result not published</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center text-white-50 py-3">No examination records recorded yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- =========================================================
+     8. SEMESTER MARKSHEETS (SEM 1 - SEM 8)
+     ========================================================= -->
+<div class="glass-card p-4 mb-4">
+    <h5 class="fw-bold text-warning mb-3">
+        <i class="bi bi-file-earmark-bar-graph-fill me-2"></i> Semester Marksheets & Grade Card Vault
+    </h5>
+    <div class="row g-3">
+        {% for sem in semester_results %}
+        <div class="col-sm-6 col-lg-3">
+            <div class="p-3 rounded border h-100 {% if sem.status == 'Published' %}border-success bg-dark bg-opacity-75{% elif sem.status == 'Under verification' %}border-warning bg-dark{% else %}border-secondary bg-dark opacity-75{% endif %}">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="text-white fw-bold mb-0">{{ sem.title }}</h6>
+                    {% if sem.status == 'Published' %}
+                        <span class="badge bg-success">Published</span>
+                    {% elif sem.status == 'Under verification' %}
+                        <span class="badge bg-warning text-dark">Under Verification</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Not uploaded</span>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3 small">
+                    <span class="text-white-50 d-block">Academic Year: {{ sem.academic_year }}</span>
+                    {% if sem.status == 'Published' %}
+                        <span class="text-white d-block">GPA: <strong class="text-gold">{{ sem.gpa }}</strong> &bull; Status: <strong class="text-success">{{ sem.result_status }}</strong></span>
+                        <span class="text-white-50 d-block">Published: {{ sem.published_date }}</span>
+                    {% else %}
+                        <span class="text-white-50 d-block">Grade card pending evaluation.</span>
+                    {% endif %}
+                </div>
+
+                {% if sem.status == 'Published' %}
+                    <a href="{{ url_for('student.download_marksheet', semester=sem.semester) }}" class="btn btn-outline-warning btn-sm w-100">
+                        <i class="bi bi-download me-1"></i> Download Grade Card
+                    </a>
+                {% else %}
+                    <button class="btn btn-outline-secondary btn-sm w-100" disabled>
+                        <i class="bi bi-lock-fill me-1"></i> Unavailable
+                    </button>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- =========================================================
+     9. ASSIGNMENTS & ANNOUNCEMENTS DUAL SECTION
+     ========================================================= -->
+<div class="row g-4 mb-4">
+    <!-- Assignments Column -->
+    <div class="col-lg-6">
+        <div class="glass-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold text-warning mb-0">
+                    <i class="bi bi-journal-text me-2"></i> Coursework & Assignments
+                </h5>
+                <span class="badge bg-gold text-dark">{{ assignment_stats.completed }} / {{ assignment_stats.total }} Completed</span>
+            </div>
+
+            {% for asg in assignments %}
+            <div class="p-3 border border-secondary rounded mb-3 bg-dark">
+                <div class="d-flex justify-content-between align-items-start mb-1">
+                    <div>
+                        <h6 class="text-white fw-bold mb-0">{{ asg.title }}</h6>
+                        <small class="text-gold">{{ asg.subject_code }} &bull; {{ asg.faculty_name }}</small>
+                    </div>
+                    {% if asg.status == 'EVALUATED' %}
+                        <span class="badge bg-success">Evaluated ({{ asg.marks_obtained }}/{{ asg.max_marks }})</span>
+                    {% elif asg.status == 'SUBMITTED' %}
+                        <span class="badge bg-info text-dark">Submitted</span>
+                    {% elif asg.status == 'LATE' %}
+                        <span class="badge bg-danger">Past Due</span>
+                    {% else %}
+                        <span class="badge bg-warning text-dark">Pending</span>
+                    {% endif %}
+                </div>
+
+                <p class="small text-white-50 mb-2">{{ asg.description }}</p>
+                <div class="d-flex justify-content-between align-items-center small">
+                    <span class="text-white-50"><i class="bi bi-alarm me-1"></i> Due: {{ asg.due_date.strftime('%d %b %Y') }}</span>
+                    {% if asg.status in ['PENDING', 'LATE'] %}
+                        <button class="btn btn-gold btn-sm submit-asg-btn" data-asg-id="{{ asg.id }}" data-asg-title="{{ asg.title }}">
+                            <i class="bi bi-upload me-1"></i> Submit Solution
+                        </button>
+                    {% else %}
+                        <span class="text-success small"><i class="bi bi-check-circle-fill me-1"></i> Done</span>
+                    {% endif %}
+                </div>
+                {% if asg.feedback %}
+                    <div class="alert alert-dark border-secondary p-2 mt-2 mb-0 small text-white-50">
+                        <strong class="text-warning">Feedback:</strong> {{ asg.feedback }}
+                    </div>
+                {% endif %}
+            </div>
+            {% else %}
+            <div class="text-center text-white-50 py-4">No assignments currently active.</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Announcements Column -->
+    <div class="col-lg-6">
+        <div class="glass-card p-4 h-100">
+            <h5 class="fw-bold text-warning mb-3">
+                <i class="bi bi-megaphone-fill me-2"></i> Official Notices & Circulars
+            </h5>
+
+            {% for a in announcements %}
+            <div class="p-3 border border-secondary rounded mb-2 bg-dark">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <h6 class="text-warning mb-0 fw-bold">{{ a.title }}</h6>
+                    <div class="d-flex gap-1">
+                        <span class="badge bg-dark border border-secondary text-white">{{ a.category or 'General' }}</span>
+                        <span class="badge {% if a.priority == 'Urgent' %}bg-danger{% elif a.priority == 'Important' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                            {{ a.priority }}
+                        </span>
+                    </div>
+                </div>
+                <p class="small text-white mb-1">{{ a.message }}</p>
+                <div class="d-flex justify-content-between align-items-center text-white-50 small">
+                    <span>{{ a.created_at.strftime('%d %b %Y') }}</span>
+                    <span><i class="bi bi-person me-1"></i> {{ a.faculty.name if a.faculty else 'Administration' }}</span>
+                </div>
+            </div>
+            {% else %}
+            <div class="text-center text-white-50 py-4">No announcements for your department at this time.</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- =========================================================
+     10. LEAVE APPLICATION HISTORY
+     ========================================================= -->
+<div class="glass-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold text-warning mb-0">
+            <i class="bi bi-envelope-paper-fill me-2"></i> My Leave Applications
+        </h5>
+        <button class="btn btn-gold btn-sm" data-bs-toggle="modal" data-bs-target="#leaveModal">
+            <i class="bi bi-plus-circle me-1"></i> New Request
+        </button>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-custom align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>From Date</th>
+                    <th>To Date</th>
+                    <th>Reason</th>
+                    <th>Description</th>
+                    <th>Status</th>
+                    <th>Remarks</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for l in leave_requests %}
+                <tr>
+                    <td>{{ l.from_date }}</td>
+                    <td>{{ l.to_date }}</td>
+                    <td class="fw-semibold text-white">{{ l.reason }}</td>
+                    <td class="text-white-50 small">{{ l.description or '-' }}</td>
+                    <td>
+                        {% if l.status == 'APPROVED' %}
+                            <span class="badge bg-success">Approved</span>
+                        {% elif l.status == 'REJECTED' %}
+                            <span class="badge bg-danger">Rejected</span>
+                        {% else %}
+                            <span class="badge bg-warning text-dark">Pending</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-white-50 small">{{ l.remarks or '-' }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center text-white-50 py-3">No leave applications submitted.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- =========================================================
+     MODALS
+     ========================================================= -->
+<!-- 1. Timetable Subject Info Modal -->
+<div class="modal fade" id="subjectModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content bg-dark text-white border-warning">
+            <div class="modal-header border-warning">
+                <h5 class="modal-title text-warning fw-bold" id="subModalTitle">Subject Information</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="p-3 bg-secondary bg-opacity-25 rounded mb-3">
+                    <h6 class="text-gold fw-bold mb-1" id="modalSubName">-</h6>
+                    <small class="text-white-50" id="modalSubCode">-</small>
+                </div>
+                <div class="row g-2 small">
+                    <div class="col-6"><span class="text-white-50">Faculty Name:</span> <strong class="d-block text-white" id="modalFacName">-</strong></div>
+                    <div class="col-6"><span class="text-white-50">Designation:</span> <strong class="d-block text-white" id="modalFacDesig">-</strong></div>
+                    <div class="col-6"><span class="text-white-50">Classroom / Lab:</span> <strong class="d-block text-gold" id="modalRoom">-</strong></div>
+                    <div class="col-6"><span class="text-white-50">Credits:</span> <strong class="d-block text-white" id="modalCredits">-</strong></div>
+                    <div class="col-12 mt-2">
+                        <span class="text-white-50">Subject Attendance:</span>
+                        <div class="progress mt-1" style="height: 10px;">
+                            <div id="modalAttBar" class="progress-bar bg-success" style="width: 100%;"></div>
+                        </div>
+                        <small class="text-warning fw-bold" id="modalAttText">100% Attendance</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Assignment Submission Modal -->
+<div class="modal fade" id="submitAsgModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content bg-dark text-white border-warning">
+            <form action="{{ url_for('student.submit_assignment') }}" method="POST" enctype="multipart/form-data">
+                <div class="modal-header border-warning">
+                    <h5 class="modal-title text-warning fw-bold" id="submitAsgModalTitle">Submit Assignment</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="assignment_id" id="modalAsgId">
+                    <div class="mb-3">
+                        <label class="form-label text-warning">Submission Text / Notes / Solution URL</label>
+                        <textarea name="submission_text" class="form-control bg-secondary text-white border-warning" rows="3" placeholder="Enter assignment solution or GitHub/drive link..."></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-warning">Upload File (Optional: PDF, ZIP, Code)</label>
+                        <input type="file" name="submission_file" class="form-control bg-secondary text-white border-warning">
+                    </div>
+                </div>
+                <div class="modal-footer border-warning">
+                    <button type="submit" class="btn btn-gold">Confirm Submission</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 3. Apply Leave Modal -->
+<div class="modal fade" id="leaveModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content bg-dark text-white border-warning">
+            <form action="{{ url_for('student.apply_leave') }}" method="POST">
+                <div class="modal-header border-warning">
+                    <h5 class="modal-title text-warning fw-bold">Submit Leave Application</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label text-warning">From Date</label>
+                        <input type="date" name="from_date" class="form-control bg-secondary text-white border-warning" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-warning">To Date</label>
+                        <input type="date" name="to_date" class="form-control bg-secondary text-white border-warning" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-warning">Reason</label>
+                        <input type="text" name="reason" class="form-control bg-secondary text-white border-warning" placeholder="e.g. Medical / Family Function" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-warning">Description</label>
+                        <textarea name="description" class="form-control bg-secondary text-white border-warning" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-warning">
+                    <button type="submit" class="btn btn-gold">Submit Application</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

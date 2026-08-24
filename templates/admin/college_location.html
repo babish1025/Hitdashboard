@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}College Location & GPS Settings - HIT Smart Academic Dashboard{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-12 d-flex justify-content-between align-items-center">
+        <div>
+            <h3 class="fw-bold text-white mb-1"><i class="bi bi-pin-map text-warning me-2"></i> College Location & Official Coordinates</h3>
+            <p class="text-white-50 mb-0">Configure official campus geolocation coordinates and institutional communication channels</p>
+        </div>
+        <div>
+            <a href="{{ url_for('admin.gps') }}" class="btn btn-outline-info">
+                <i class="bi bi-geo-alt-fill me-1"></i> Preview GPS Navigation
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Location Configuration Form -->
+    <div class="col-lg-7">
+        <div class="glass-card p-4">
+            <h5 class="fw-bold text-warning mb-3"><i class="bi bi-sliders me-2"></i> Institution Coordinates & Contact</h5>
+            <form method="POST" action="{{ url_for('admin.college_location') }}">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label text-warning small fw-bold">Institution / College Name *</label>
+                        <input type="text" name="college_name" class="form-control bg-secondary text-white border-0" value="{{ location.college_name }}" required>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label text-warning small fw-bold">Campus Street Address *</label>
+                        <input type="text" name="address_line" class="form-control bg-secondary text-white border-0" value="{{ location.address_line }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-warning small fw-bold">City</label>
+                        <input type="text" name="city" class="form-control bg-secondary text-white border-0" value="{{ location.city }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-warning small fw-bold">District</label>
+                        <input type="text" name="district" class="form-control bg-secondary text-white border-0" value="{{ location.district }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-warning small fw-bold">State</label>
+                        <input type="text" name="state" class="form-control bg-secondary text-white border-0" value="{{ location.state }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-warning small fw-bold">PIN Code</label>
+                        <input type="text" name="pincode" class="form-control bg-secondary text-white border-0" value="{{ location.pincode }}" required>
+                    </div>
+
+                    <!-- GPS Coordinates -->
+                    <div class="col-md-6">
+                        <label class="form-label text-warning small fw-bold">Latitude (-90.0 to +90.0) *</label>
+                        <input type="number" step="any" name="latitude" class="form-control bg-secondary text-white border-0" value="{{ location.latitude }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-warning small fw-bold">Longitude (-180.0 to +180.0) *</label>
+                        <input type="number" step="any" name="longitude" class="form-control bg-secondary text-white border-0" value="{{ location.longitude }}" required>
+                    </div>
+
+                    <!-- Communication Contacts -->
+                    <div class="col-md-6">
+                        <label class="form-label text-warning small fw-bold">Official Phone</label>
+                        <input type="text" name="official_phone" class="form-control bg-secondary text-white border-0" value="{{ location.official_phone }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-warning small fw-bold">Official Email</label>
+                        <input type="email" name="official_email" class="form-control bg-secondary text-white border-0" value="{{ location.official_email }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-warning small fw-bold">Website URL</label>
+                        <input type="url" name="website" class="form-control bg-secondary text-white border-0" value="{{ location.website }}">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-warning small fw-bold">Emergency Contact</label>
+                        <input type="text" name="emergency_contact" class="form-control bg-secondary text-white border-0" value="{{ location.emergency_contact }}">
+                    </div>
+
+                    <div class="col-12 mt-4">
+                        <button type="submit" class="btn btn-gold w-100 py-2">
+                            <i class="bi bi-save2-fill me-2"></i> Save Official College Location
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Live Preview Card -->
+    <div class="col-lg-5">
+        <div class="glass-card p-4">
+            <h5 class="fw-bold text-warning mb-3"><i class="bi bi-geo-alt-fill me-2"></i> Current Coordinates Preview</h5>
+            <div class="p-3 bg-dark rounded border border-secondary mb-3">
+                <h6 class="fw-bold text-white mb-1">{{ location.college_name }}</h6>
+                <p class="text-white-50 small mb-2">{{ location.address_line }}, {{ location.city }}, {{ location.district }}, {{ location.state }} - {{ location.pincode }}</p>
+                <div class="d-flex gap-3 text-info small">
+                    <span><strong>Lat:</strong> {{ location.latitude }}</span>
+                    <span><strong>Lng:</strong> {{ location.longitude }}</span>
+                </div>
+            </div>
+
+            <div class="p-3 bg-dark rounded border border-secondary mb-3">
+                <div class="small text-white-50 mb-1"><i class="bi bi-telephone-fill text-success me-2"></i> <strong>Phone:</strong> {{ location.official_phone }}</div>
+                <div class="small text-white-50 mb-1"><i class="bi bi-envelope-fill text-info me-2"></i> <strong>Email:</strong> {{ location.official_email }}</div>
+                <div class="small text-white-50 mb-1"><i class="bi bi-globe2 text-warning me-2"></i> <strong>Website:</strong> <a href="{{ location.website }}" target="_blank" class="text-warning">{{ location.website }}</a></div>
+                <div class="small text-white-50"><i class="bi bi-telephone-plus-fill text-danger me-2"></i> <strong>Emergency:</strong> {{ location.emergency_contact }}</div>
+            </div>
+
+            <div class="alert alert-info py-2 small mb-0">
+                <i class="bi bi-shield-lock-fill me-1"></i> Changes made here automatically update navigation & contact details for all authorized Admin, HOD, and Faculty users.
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

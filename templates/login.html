@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}{{ role }} Login - HIT Smart Academic Dashboard{% endblock %}
+{% block body_class %}login-body{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-5">
+            <div class="glass-card p-4 p-md-5 text-center">
+                <img src="{{ url_for('static', filename='images/college_logo.png') }}" alt="HITECH Logo" height="90" class="mb-3">
+                <h3 class="fw-bold text-warning">{{ role }} LOGIN</h3>
+                <p class="text-white-50 mb-4">Hindusthan Institute of Technology Portal</p>
+
+                <form method="POST">
+                    <div class="mb-3 text-start">
+                        <label class="form-label text-warning fw-semibold">
+                            {% if role == 'STUDENT' %}
+                                Register Number
+                            {% elif role in ['FACULTY', 'HOD'] %}
+                                Faculty ID
+                            {% else %}
+                                Admin Username
+                            {% endif %}
+                        </label>
+                        <input type="text" name="username" class="form-control bg-dark text-white border-warning" placeholder="{% if role == 'STUDENT' %}e.g. 25CSE001{% elif role in ['FACULTY', 'HOD'] %}e.g. FAC001{% else %}admin{% endif %}" required autofocus>
+                    </div>
+
+                    <div class="mb-4 text-start">
+                        <label class="form-label text-warning fw-semibold">Password</label>
+                        <input type="password" name="password" class="form-control bg-dark text-white border-warning" placeholder="Enter password" required>
+                        {% if role == 'STUDENT' %}
+                        <div class="form-text text-white-50 small mt-1">
+                            <i class="bi bi-info-circle me-1"></i> Initial password format: <code>HIT</code> + last 4 digits of registered WhatsApp number (e.g., <code>HIT3210</code>).
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <button type="submit" class="btn btn-gold w-100 py-2 mb-3">
+                        LOG IN <i class="bi bi-box-arrow-in-right ms-1"></i>
+                    </button>
+                </form>
+
+                <a href="{{ url_for('auth.landing') }}" class="text-warning text-decoration-none small">
+                    <i class="bi bi-arrow-left me-1"></i> Back to Role Selection
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
