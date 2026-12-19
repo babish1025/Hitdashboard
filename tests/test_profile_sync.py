@@ -10,7 +10,7 @@ from services.faculty_service import update_faculty, upload_faculty_photo, delet
 
 class TestProfileSynchronization(unittest.TestCase):
     def setUp(self):
-        self.app = create_app()
+        self.app = create_app({'TESTING': True})
         self.app.config['TESTING'] = True
         self.client = self.app.test_client()
         self.app_context = self.app.app_context()

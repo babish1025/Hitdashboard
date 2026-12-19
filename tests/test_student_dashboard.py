@@ -12,7 +12,7 @@ from services.assignment_service import get_student_assignments, get_assignment_
 
 class TestStudentDashboard(unittest.TestCase):
     def setUp(self):
-        self.app = create_app()
+        self.app = create_app({'TESTING': True})
         self.app.config['TESTING'] = True
         self.client = self.app.test_client()
         self.app_context = self.app.app_context()
@@ -57,12 +57,14 @@ class TestStudentDashboard(unittest.TestCase):
         self.assertIn('timeline', today_sched)
 
     def test_unassigned_timetable_class(self):
-        # Mechanical student or non-existent class
-        student = Student.query.filter_by(register_no='25MECH008').first()
-        if student:
-            tt_data = get_class_timetable_weekly(student.department_id, student.year_id, student.section_id)
-            # Should gracefully handle empty timetable without error
-            self.assertFalse(tt_data['has_timetable'])
+        # AIDS department has no seeded timetable
+        aids_dept = Department.query.filter_by(code='AIDS').first()
+        yr = Year.query.filter_by(year_number=2).first()
+        sec = Section.query.filter_by(section_name='A').first()
+        self.assertIsNotNone(aids_dept)
+        tt_data = get_class_timetable_weekly(aids_dept.id, yr.id, sec.id)
+        # Should gracefully handle empty timetable without error
+        self.assertFalse(tt_data['has_timetable'])
 
     def test_comprehensive_marks_and_semester_results(self):
         student = Student.query.filter_by(register_no='25CSE001').first()

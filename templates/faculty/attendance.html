@@ -1,20 +1,25 @@
 {% extends "base.html" %}
 
-{% block title %}Daily Attendance Sheet - Faculty{% endblock %}
+{% block title %}7-Period Attendance Sheet - Faculty{% endblock %}
 
 {% block content %}
 <div class="row mb-4">
-    <div class="col-12">
-        <h3 class="fw-bold text-warning"><i class="bi bi-calendar-check-fill me-2"></i> Daily Attendance Marking Matrix</h3>
-        <p class="text-white-50">Select class parameters and record Present / Absent status.</p>
+    <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h3 class="fw-bold text-warning mb-1"><i class="bi bi-calendar-check-fill me-2"></i> Daily 7-Period Attendance Matrix</h3>
+            <p class="text-white-50 mb-0">Mark or update period-wise Present / Absent status for your authorized classes (Mon &ndash; Sat).</p>
+        </div>
+        <a href="{{ url_for('faculty.attendance_history') }}" class="btn btn-outline-warning">
+            <i class="bi bi-clock-history me-1"></i> History &amp; Reports
+        </a>
     </div>
 </div>
 
-<!-- Class Selection Form -->
+<!-- Class, Subject, Date & Period Selection Form -->
 <div class="glass-card p-4 mb-4">
-    <form method="GET" class="row g-3 align-items-end">
-        <div class="col-md-3">
-            <label class="form-label text-warning">Department</label>
+    <form method="GET" action="{{ url_for('faculty.attendance') }}" class="row g-3 align-items-end">
+        <div class="col-md-2">
+            <label class="form-label text-warning small fw-bold">Department</label>
             <select name="department_id" class="form-select bg-dark text-white border-warning">
                 {% for d in departments %}
                     <option value="{{ d.id }}" {% if sel_dept == d.id %}selected{% endif %}>{{ d.code }} - {{ d.name }}</option>
@@ -22,85 +27,173 @@
             </select>
         </div>
         <div class="col-md-2">
-            <label class="form-label text-warning">Year</label>
+            <label class="form-label text-warning small fw-bold">Academic Year</label>
+            <select name="academic_year_id" class="form-select bg-dark text-white border-warning">
+                {% for ay in academic_years %}
+                    <option value="{{ ay.id }}" {% if sel_ay == ay.id %}selected{% endif %}>{{ ay.year_label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-warning small fw-bold">Year</label>
             <select name="year_id" class="form-select bg-dark text-white border-warning">
                 {% for y in years %}
                     <option value="{{ y.id }}" {% if sel_year == y.id %}selected{% endif %}>{{ y.year_name }}</option>
                 {% endfor %}
             </select>
         </div>
-        <div class="col-md-2">
-            <label class="form-label text-warning">Section</label>
-            <select name="section_id" class="form-select bg-dark text-white border-warning">
-                {% for s in sections %}
-                    <option value="{{ s.id }}" {% if sel_sec == s.id %}selected{% endif %}>Sec {{ s.section_name }}</option>
+        <div class="col-md-1">
+            <label class="form-label text-warning small fw-bold">Sem</label>
+            <select name="semester" class="form-select bg-dark text-white border-warning">
+                {% for s_num in range(1, 9) %}
+                    <option value="{{ s_num }}" {% if sel_sem == s_num %}selected{% endif %}>S{{ s_num }}</option>
                 {% endfor %}
             </select>
         </div>
+        <div class="col-md-1">
+            <label class="form-label text-warning small fw-bold">Section</label>
+            <select name="section_id" class="form-select bg-dark text-white border-warning">
+                {% for s in sections %}
+                    <option value="{{ s.id }}" {% if sel_sec == s.id %}selected{% endif %}>{{ s.section_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-warning small fw-bold">Subject</label>
+            <select name="subject_id" class="form-select bg-dark text-white border-warning">
+                {% for sub in subjects %}
+                    <option value="{{ sub.id }}" {% if sel_sub == sub.id %}selected{% endif %}>{{ sub.code }} - {{ sub.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-warning small fw-bold">Date</label>
+            <input type="date" name="date" class="form-control bg-dark text-white border-warning" value="{{ date_str }}" required>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label text-warning small fw-bold">Period (7 Periods / Working Day)</label>
+            <select name="period_number" class="form-select bg-dark text-white border-warning">
+                {% for p in periods %}
+                    <option value="{{ p }}" {% if sel_period == p %}selected{% endif %}>{{ period_labels[p] }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-5">
+            <label class="form-label text-warning small fw-bold">Search Student (Register No or Name)</label>
+            <input type="text" name="search" class="form-control bg-dark text-white border-warning" placeholder="Optional filter..." value="{{ search_query }}">
+        </div>
         <div class="col-md-3">
-            <button type="submit" class="btn btn-gold w-100"><i class="bi bi-search me-1"></i> Load Student Roster</button>
+            <button type="submit" class="btn btn-gold w-100 fw-bold"><i class="bi bi-search me-1"></i> Load Class Roster</button>
         </div>
     </form>
 </div>
 
+{% if sunday_warning %}
+<div class="alert alert-warning fw-bold">
+    <i class="bi bi-calendar-x-fill me-2"></i> {{ date_str }} is a Sunday (College Holiday). Regular attendance cannot be recorded on Sundays. Please select Monday &ndash; Saturday.
+</div>
+{% endif %}
+
+{% if session_stats %}
+<!-- Saved Session Live Summary Banner -->
+<div class="glass-card p-3 mb-4 border-success">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <span class="badge bg-success me-2"><i class="bi bi-check-circle-fill me-1"></i> {{ session_stats.status }}</span>
+            <strong class="text-white">Saved Attendance Loaded for Period {{ sel_period }} ({{ date_str }})</strong>
+            <small class="text-white-50 d-block">Duplicate sessions are prevented. You may submit authorized corrections below.</small>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <span class="badge bg-dark border border-secondary p-2">Total: {{ session_stats.total }}</span>
+            <span class="badge bg-success p-2">Present: {{ session_stats.present }} ({{ session_stats.present_pct }}%)</span>
+            <span class="badge bg-danger p-2">Absent: {{ session_stats.absent }} ({{ session_stats.absent_pct }}%)</span>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 {% if students %}
-<form method="POST">
+<form method="POST" action="{{ url_for('faculty.attendance') }}"
+      {% if existing_session %}onsubmit="return confirm('Confirm saving attendance corrections for Period {{ sel_period }}? All changes will be recorded in the audit log.');"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="department_id" value="{{ sel_dept }}">
     <input type="hidden" name="year_id" value="{{ sel_year }}">
     <input type="hidden" name="section_id" value="{{ sel_sec }}">
+    <input type="hidden" name="subject_id" value="{{ sel_sub }}">
+    <input type="hidden" name="date" value="{{ date_str }}">
+    <input type="hidden" name="period_number" value="{{ sel_period }}">
+    <input type="hidden" name="academic_year_id" value="{{ sel_ay or '' }}">
+    <input type="hidden" name="semester" value="{{ sel_sem or '' }}">
+    <input type="hidden" name="action" value="{{ 'correct' if existing_session else 'save' }}">
 
     <div class="glass-card p-4 mb-4">
-        <div class="row g-3 mb-4 align-items-center">
-            <div class="col-md-4">
-                <label class="form-label text-warning fw-bold">Select Subject</label>
-                <select name="subject_id" class="form-select bg-dark text-white border-warning" required>
-                    {% for sub in subjects %}
-                        <option value="{{ sub.id }}">{{ sub.code }} - {{ sub.name }}</option>
-                    {% endfor %}
-                </select>
+        <div class="row g-3 mb-3 align-items-center">
+            <div class="col-md-6">
+                <h5 class="fw-bold text-warning mb-0">
+                    Class Roster ({{ students|length }} Students) &bull; Period {{ sel_period }}
+                </h5>
             </div>
-            <div class="col-md-4">
-                <label class="form-label text-warning fw-bold">Attendance Date</label>
-                <input type="date" name="date" class="form-control bg-dark text-white border-warning" value="{{ now_date if now_date else '2026-08-20' }}" required>
-            </div>
-            <div class="col-md-4 text-end">
+            <div class="col-md-6 text-md-end">
                 <button type="button" class="btn btn-sm btn-outline-success me-2" onclick="markAll('PRESENT')"><i class="bi bi-check-all"></i> Mark All Present</button>
                 <button type="button" class="btn btn-sm btn-outline-danger" onclick="markAll('ABSENT')"><i class="bi bi-x-circle"></i> Mark All Absent</button>
             </div>
         </div>
 
-        <table class="table table-custom align-middle">
-            <thead>
-                <tr>
-                    <th>Reg No</th>
-                    <th>Student Name</th>
-                    <th>Attendance Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for s in students %}
-                <tr>
-                    <td><span class="badge bg-warning text-dark fw-bold">{{ s.register_no }}</span></td>
-                    <td class="fw-semibold">{{ s.name }}</td>
-                    <td>
-                        <div class="btn-group" role="group">
-                            <input type="radio" class="btn-check att-radio-present" name="attendance_{{ s.id }}" id="pres_{{ s.id }}" value="PRESENT" checked>
-                            <label class="btn btn-outline-success btn-sm" for="pres_{{ s.id }}">PRESENT</label>
+        <div class="table-responsive">
+            <table class="table table-custom align-middle">
+                <thead>
+                    <tr>
+                        <th>Reg No</th>
+                        <th>Student Name</th>
+                        <th>Attendance Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in students %}
+                    {% set st_val = saved_status_map.get(s.id, 'PRESENT') %}
+                    <tr>
+                        <td><span class="badge bg-warning text-dark fw-bold">{{ s.register_no }}</span></td>
+                        <td class="fw-semibold">{{ s.name }}</td>
+                        <td>
+                            <div class="btn-group" role="group">
+                                <input type="radio" class="btn-check att-radio-present" name="status_{{ s.id }}" id="pres_{{ s.id }}" value="PRESENT" {% if st_val in ['PRESENT', 'OD'] %}checked{% endif %}>
+                                <label class="btn btn-outline-success btn-sm" for="pres_{{ s.id }}">PRESENT</label>
 
-                            <input type="radio" class="btn-check att-radio-absent" name="attendance_{{ s.id }}" id="abs_{{ s.id }}" value="ABSENT">
-                            <label class="btn btn-outline-danger btn-sm" for="abs_{{ s.id }}">ABSENT</label>
-                        </div>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-
-        <div class="text-end mt-4">
-            <button type="submit" class="btn btn-gold py-2 px-5 fw-bold"><i class="bi bi-save-fill me-1"></i> Save Attendance Session</button>
+                                <input type="radio" class="btn-check att-radio-absent" name="status_{{ s.id }}" id="abs_{{ s.id }}" value="ABSENT" {% if st_val == 'ABSENT' %}checked{% endif %}>
+                                <label class="btn btn-outline-danger btn-sm" for="abs_{{ s.id }}">ABSENT</label>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
+
+        {% if existing_session %}
+        <div class="row g-3 align-items-end mt-3">
+            <div class="col-md-8">
+                <label class="form-label text-warning fw-bold">Reason for Attendance Correction (Required)</label>
+                <input type="text" name="correction_reason" class="form-control bg-dark text-white border-warning" placeholder="e.g., Late entry approved / clerical correction" required>
+            </div>
+            <div class="col-md-4 text-end">
+                <button type="submit" class="btn btn-gold w-100 py-2 fw-bold" {% if sunday_warning %}disabled{% endif %}>
+                    <i class="bi bi-pencil-square me-1"></i> Update &amp; Log Correction
+                </button>
+            </div>
+        </div>
+        {% else %}
+        <div class="text-end mt-4">
+            <button type="submit" class="btn btn-gold py-2 px-5 fw-bold" {% if sunday_warning %}disabled{% endif %}>
+                <i class="bi bi-save-fill me-1"></i> Save Period {{ sel_period }} Attendance
+            </button>
+        </div>
+        {% endif %}
     </div>
 </form>
+{% else %}
+<div class="glass-card p-4 text-center text-white-50">
+    No active students found for the selected class parameters.
+</div>
 {% endif %}
 
 {% block scripts %}

@@ -1,7 +1,14 @@
 import os
 import io
-from flask import Blueprint, render_template, request, redirect, url_for, flash, send_file, current_app, Response, session
-from database.models import db, Department, Faculty, Student, Year, Section, Subject, Timetable, AuditLog, Role, User, CollegeLocation, SemesterResult
+import csv
+import pandas as pd
+from flask import Blueprint, render_template, request, redirect, url_for, flash, send_file, current_app, Response, session, abort
+from config import get_college_today
+from database.models import (
+    db, Department, Faculty, Student, Year, Section, Subject,
+    Timetable, AuditLog, Role, User, CollegeLocation, SemesterResult,
+    AttendanceSession, AttendanceRecord, FacultySubjectAssignment, StudentImportHistory
+)
 from middleware.rbac import login_required, role_required
 from services.student_service import (
     create_student, update_student, soft_delete_student, restore_student,
@@ -15,8 +22,15 @@ from services.faculty_service import (
     reset_faculty_password, upload_faculty_photo, delete_faculty_photo, get_filtered_faculty
 )
 from services.location_service import get_college_location, update_college_location
-from services.attendance_service import get_student_overall_attendance
-from services.import_service import process_student_import_file, commit_student_import
+from services.attendance_service import (
+    get_student_overall_attendance, get_live_attendance_stats,
+    get_attendance_audit_history, update_session_attendance,
+    get_session_stats, VALID_PERIODS, PERIOD_LABELS, parse_attendance_date
+)
+from services.import_service import (
+    process_student_import_file, commit_student_import, commit_student_import_detailed,
+    generate_import_template, generate_import_error_report,
+)
 from services.birthday_service import get_upcoming_birthdays
 from middleware.audit import log_action
 
@@ -44,6 +58,7 @@ def dashboard():
     birthdays = get_upcoming_birthdays()
     recent_logs = AuditLog.query.order_by(AuditLog.timestamp.desc()).limit(15).all()
     departments = Department.query.all()
+    live_att_stats = get_live_attendance_stats()
 
     return render_template(
         'admin/dashboard.html',
@@ -56,7 +71,8 @@ def dashboard():
         active_users=active_users,
         birthdays=birthdays,
         recent_logs=recent_logs,
-        departments=departments
+        departments=departments,
+        live_att_stats=live_att_stats
     )
 
 @admin_bp.route('/departments', methods=['GET', 'POST'])
@@ -222,7 +238,8 @@ def faculty_profile(faculty_id):
 @login_required
 @role_required('ADMIN')
 def edit_faculty_by_id(faculty_id):
-    success, msg = update_faculty(faculty_id, request.form.to_dict())
+    photo_file = request.files.get('photo')
+    success, msg = update_faculty(faculty_id, request.form.to_dict(), photo_file=photo_file)
     flash(msg, 'success' if success else 'danger')
     return redirect(request.referrer or url_for('admin.faculty'))
 
@@ -258,15 +275,42 @@ def students():
         action = request.form.get('action')
         if action == 'edit':
             student_id = request.form.get('student_id')
-            update_student(student_id, request.form.to_dict())
-            flash('Student updated successfully.', 'success')
+            photo_file = request.files.get('photo')
+            ok, msg = update_student(student_id, request.form.to_dict(), photo_file=photo_file)
+            if ok:
+                flash(msg or 'Student updated successfully.', 'success')
+            else:
+                flash(msg or 'Failed to update student.', 'danger')
         else:
             data = request.form.to_dict()
+
+            # --- Handle profile photo upload from the Add New Student wizard ---
+            if 'photo' in request.files and request.files['photo'].filename:
+                photo_file = request.files['photo']
+                ext = os.path.splitext(photo_file.filename)[1].lower()
+                if ext in ['.jpg', '.jpeg', '.png', '.webp']:
+                    # Check file size (max 5 MB)
+                    photo_file.seek(0, 2)
+                    file_size = photo_file.tell()
+                    photo_file.seek(0)
+                    if file_size <= 5 * 1024 * 1024:
+                        import time as _time
+                        safe_reg = data.get('register_no', 'new').replace('/', '_').replace('\\', '_').upper()
+                        upload_dir = os.path.join(current_app.static_folder, 'uploads', 'profiles')
+                        os.makedirs(upload_dir, exist_ok=True)
+                        safe_name = f"student_{safe_reg}_{int(_time.time())}{ext}"
+                        photo_file.save(os.path.join(upload_dir, safe_name))
+                        data['photo_path'] = f"uploads/profiles/{safe_name}"
+                    else:
+                        flash('Profile photo exceeds 5 MB limit. Student created without photo.', 'warning')
+                else:
+                    flash('Invalid photo format. Accepted: JPG, PNG, WEBP. Student created without photo.', 'warning')
+
             student, err = create_student(data)
             if err:
                 flash(err, 'danger')
             else:
-                flash(f'Student {student.register_no} added successfully.', 'success')
+                flash(f'Student {student.register_no} — {student.name} added successfully.', 'success')
 
     dept_id = request.args.get('dept_id')
     year_id = request.args.get('year_id')
@@ -299,8 +343,8 @@ def students():
     student_cards_data = []
     for s in students_list:
         att = get_student_overall_attendance(s.id)
-        dist = s.addresses[0].district if s.addresses else (s.native_place or 'Coimbatore')
-        st = s.addresses[0].state if s.addresses else 'Tamil Nadu'
+        dist = next((address.district for address in s.addresses if address.district), '')
+        st = next((address.state for address in s.addresses if address.state), '')
         student_cards_data.append({
             'student': s,
             'attendance': att,
@@ -387,6 +431,29 @@ def delete_student_perm(student_id):
     permanently_delete_student(student_id)
     flash('Student permanently deleted from database.', 'danger')
     return redirect(url_for('admin.students', show_deleted='true'))
+
+
+@admin_bp.route('/students/bulk-delete', methods=['POST'])
+@login_required
+@role_required('ADMIN')
+def bulk_delete_students():
+    raw_ids = request.form.getlist('student_ids')
+    if not raw_ids:
+        raw_str = request.form.get('student_ids_csv', '')
+        raw_ids = [x.strip() for x in raw_str.split(',') if x.strip()]
+    deleted_count = 0
+    for sid in raw_ids:
+        try:
+            soft_delete_student(int(sid))
+            deleted_count += 1
+        except (ValueError, TypeError):
+            continue
+    if deleted_count:
+        log_action('BULK_DELETE_STUDENTS', f"Soft-deleted {deleted_count} students")
+        flash(f'{deleted_count} student(s) moved to Trash.', 'info')
+    else:
+        flash('No students selected for deletion.', 'warning')
+    return redirect(url_for('admin.students'))
 
 @admin_bp.route('/profiles', methods=['GET', 'POST'])
 @login_required
@@ -505,10 +572,86 @@ def timetables():
         faculty_members=faculty_list
     )
 
+def _student_import_scope():
+    role = (session.get('role') or '').upper()
+    if role == 'ADMIN':
+        return {'role': role, 'department_id': None, 'classes': None, 'faculty': None}
+    if role not in ('HOD', 'FACULTY'):
+        return None
+    faculty = Faculty.query.get(session.get('faculty_id')) if session.get('faculty_id') else None
+    if not faculty:
+        faculty = Faculty.query.filter_by(user_id=session.get('user_id')).first()
+    if not faculty:
+        return None
+    if role == 'HOD':
+        return {'role': role, 'department_id': faculty.department_id, 'classes': None, 'faculty': faculty}
+    assignments = FacultySubjectAssignment.query.filter_by(faculty_id=faculty.id).all()
+    allowed_classes = {(row.year_id, row.section_id) for row in assignments}
+    if not allowed_classes and faculty.advisor_year_id and faculty.advisor_section_id:
+        allowed_classes.add((faculty.advisor_year_id, faculty.advisor_section_id))
+    return {'role': role, 'department_id': faculty.department_id, 'classes': allowed_classes, 'faculty': faculty}
+
+
+def _record_in_import_scope(record, scope):
+    if scope['department_id'] is not None and int(record.get('department_id') or 0) != int(scope['department_id']):
+        return False
+    if scope['classes'] is not None:
+        return (int(record.get('year_id') or 0), int(record.get('section_id') or 0)) in scope['classes']
+    return True
+
+
+def _enforce_import_scope(summary, scope):
+    if scope['role'] == 'ADMIN':
+        return summary
+    permitted, invalid = [], list(summary.get('invalid_records', []))
+    for record in summary.get('valid_records', []):
+        if _record_in_import_scope(record, scope):
+            permitted.append(record)
+        else:
+            invalid.append({'row': record.get('row'), 'reg_no': record.get('register_no'), 'name': record.get('name'),
+                            'reason': 'Department or class is outside your import permissions.'})
+    duplicates = []
+    for duplicate in summary.get('duplicate_records', []):
+        row_data = duplicate.get('record_data') or {}
+        if _record_in_import_scope(row_data, scope):
+            duplicates.append(duplicate)
+        else:
+            invalid.append({'row': duplicate.get('row'), 'reg_no': duplicate.get('reg_no'), 'name': duplicate.get('name'),
+                            'reason': 'Department or class is outside your import permissions.'})
+    summary['valid_records'] = permitted
+    summary['duplicate_records'] = duplicates
+    summary['invalid_records'] = invalid
+    summary['valid_count'] = len(permitted)
+    summary['duplicate_count'] = len(duplicates)
+    summary['invalid_count'] = len(invalid)
+    return summary
+
+
 @admin_bp.route('/import-students', methods=['GET', 'POST'])
 @login_required
-@role_required('ADMIN')
+@role_required('ADMIN', 'HOD', 'FACULTY')
 def import_students():
+    import json
+    import uuid
+    from werkzeug.utils import secure_filename
+
+    scope = _student_import_scope()
+    if not scope or (scope['classes'] is not None and not scope['classes']):
+        abort(403)
+    allowed_department = Department.query.get(scope['department_id']) if scope['department_id'] else None
+
+    def _render_import(**context):
+        if scope['role'] == 'ADMIN':
+            departments = Department.query.filter_by(is_active=True).all()
+            years = Year.query.order_by(Year.year_number).all()
+            sections = Section.query.order_by(Section.section_name).all()
+        else:
+            departments = [allowed_department] if allowed_department else []
+            years = Year.query.filter(Year.id.in_({row[0] for row in scope['classes']})).order_by(Year.year_number).all() if scope['classes'] else Year.query.order_by(Year.year_number).all()
+            sections = Section.query.filter(Section.id.in_({row[1] for row in scope['classes']})).order_by(Section.section_name).all() if scope['classes'] else Section.query.order_by(Section.section_name).all()
+        context.update(departments=departments, years=years, sections=sections, import_role=scope['role'])
+        return render_template('admin/import_students.html', **context)
+
     if request.method == 'POST':
         if 'file' not in request.files:
             flash('No file uploaded.', 'danger')
@@ -518,20 +661,60 @@ def import_students():
             flash('No file selected.', 'danger')
             return redirect(request.url)
 
+        ext = os.path.splitext(file.filename)[1].lower()
+        if ext not in ('.csv', '.xlsx', '.xls'):
+            flash('Invalid file format. Please upload a CSV or XLSX file.', 'danger')
+            return redirect(request.url)
+
         upload_dir = current_app.config['UPLOAD_FOLDER']
         os.makedirs(upload_dir, exist_ok=True)
-        file_path = os.path.join(upload_dir, file.filename)
+        file_path = os.path.join(upload_dir, f"{uuid.uuid4().hex}_{secure_filename(file.filename)}")
         file.save(file_path)
 
         try:
-            summary, err = process_student_import_file(file_path)
+            mappings = {
+                key.removeprefix('mapping_'): value.strip()
+                for key, value in request.form.items()
+                if key.startswith('mapping_') and value.strip()
+            }
+            academic_defaults = {
+                'department': request.form.get('academic_department', '').strip(),
+                'year': request.form.get('academic_year', '').strip(),
+                'section': request.form.get('academic_section', '').strip(),
+            }
+            if allowed_department and academic_defaults['department'].upper() not in (allowed_department.code.upper(), allowed_department.name.upper()):
+                flash('Select your assigned department for this import.', 'danger')
+                return _render_import()
+            summary, err = process_student_import_file(
+                file_path, mappings=mappings, academic_defaults=academic_defaults
+            )
             if err:
                 flash(err, 'danger')
-                return render_template('admin/import_students.html')
+                return _render_import()
 
-            import_count, errors = commit_student_import(summary['valid_records'])
-            flash(f"Import Summary: Total Rows: {summary['total_rows']} | Successfully Imported: {import_count} | Duplicates Skipped: {summary['duplicate_count']} | Invalid: {summary['invalid_count']}", 'success')
-            return render_template('admin/import_students.html', summary=summary, imported_count=import_count)
+            summary = _enforce_import_scope(summary, scope)
+
+            preview_token = uuid.uuid4().hex
+            preview_dir = os.path.join(upload_dir, 'import_previews')
+            os.makedirs(preview_dir, exist_ok=True)
+            preview_path = os.path.join(preview_dir, f"{preview_token}.json")
+            summary['_owner_id'] = session.get('user_id')
+            summary['_owner_role'] = scope['role']
+            summary['filename'] = secure_filename(file.filename) or file.filename
+            summary['_scope'] = {'department_id': scope['department_id'], 'classes': sorted(list(scope['classes'])) if scope['classes'] is not None else None}
+            with open(preview_path, 'w', encoding='utf-8') as preview_file:
+                json.dump(summary, preview_file)
+
+            flash(
+                f"Validation complete: {summary['valid_count']} valid, "
+                f"{summary['duplicate_count']} duplicate, {summary['invalid_count']} invalid.",
+                'info',
+            )
+            return _render_import(
+                summary=summary,
+                preview_token=preview_token,
+                preview_mode=True,
+            )
         finally:
             if os.path.exists(file_path):
                 try:
@@ -539,7 +722,173 @@ def import_students():
                 except Exception:
                     pass
 
-    return render_template('admin/import_students.html')
+    return _render_import()
+
+@admin_bp.route('/import-students/confirm', methods=['POST'])
+@login_required
+@role_required('ADMIN', 'HOD', 'FACULTY')
+def confirm_import_students():
+    import json
+    token = (request.form.get('preview_token') or '').strip()
+    if not token or not token.isalnum():
+        flash('Invalid or expired import preview.', 'danger')
+        return redirect(url_for('admin.import_students'))
+
+    preview_path = os.path.join(
+        current_app.config['UPLOAD_FOLDER'], 'import_previews', f"{token}.json"
+    )
+    if not os.path.exists(preview_path):
+        flash('Import preview expired or already processed.', 'warning')
+        return redirect(url_for('admin.import_students'))
+
+    with open(preview_path, 'r', encoding='utf-8') as preview_file:
+        summary = json.load(preview_file)
+
+    scope = _student_import_scope()
+    if not scope or summary.get('_owner_id') != session.get('user_id') or summary.get('_owner_role') != scope['role']:
+        abort(403)
+    if summary.get('_processed'):
+        flash('This import preview has already been confirmed.', 'warning')
+        return redirect(url_for('admin.import_students'))
+    summary = _enforce_import_scope(summary, scope)
+
+    confirm_overwrite = request.form.get('confirm_overwrite') in ('on', 'true', '1', 'yes')
+    result = commit_student_import_detailed(
+        summary.get('valid_records', []),
+        duplicate_records=summary.get('duplicate_records', []),
+        confirm_overwrite=confirm_overwrite,
+    )
+    invalid_cnt = summary.get('invalid_count', 0)
+    if result['failed_count'] == 0 and invalid_cnt == 0:
+        import_status = 'Completed'
+    elif result['imported_count'] > 0 or result['updated_count'] > 0:
+        import_status = 'Completed with Errors'
+    elif result['skipped_duplicates'] > 0 and result['failed_count'] == 0:
+        import_status = 'Skipped Duplicates'
+    else:
+        import_status = 'Failed'
+
+    try:
+        db.session.add(StudentImportHistory(
+            performed_by_id=session.get('user_id'),
+            performed_by=session.get('username') or 'unknown',
+            role=scope['role'],
+            scope_data=json.dumps(summary.get('_scope') or {}),
+            total_rows=summary.get('total_rows', 0),
+            imported_count=result['imported_count'],
+            updated_count=result['updated_count'],
+            skipped_duplicates=result['skipped_duplicates'],
+            invalid_count=invalid_cnt,
+            failed_count=result['failed_count'],
+            filename=summary.get('filename') or 'unknown',
+            status=import_status,
+        ))
+        summary['failed_rows'] = result['failed_rows']
+        summary['_processed'] = True
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.exception('Failed to record import history or finalize import: %s', exc)
+        flash('Database error while finalizing import. Please check logs and retry.', 'danger')
+        return redirect(url_for('admin.import_students'))
+    with open(preview_path, 'w', encoding='utf-8') as preview_file:
+        json.dump(summary, preview_file)
+
+    flash(
+        f"Import complete: {result['imported_count']} imported, "
+        f"{result['updated_count']} updated, {result['skipped_duplicates']} duplicates skipped, "
+        f"{result['failed_count']} failed.",
+        'success' if result['failed_count'] == 0 else 'warning',
+    )
+    if scope['role'] == 'ADMIN':
+        departments = Department.query.filter_by(is_active=True).all()
+        years = Year.query.order_by(Year.year_number).all()
+        sections = Section.query.order_by(Section.section_name).all()
+    else:
+        departments = [Department.query.get(scope['department_id'])] if scope['department_id'] else []
+        years = Year.query.filter(Year.id.in_({row[0] for row in scope['classes']})).order_by(Year.year_number).all() if scope['classes'] else Year.query.order_by(Year.year_number).all()
+        sections = Section.query.filter(Section.id.in_({row[1] for row in scope['classes']})).order_by(Section.section_name).all() if scope['classes'] else Section.query.order_by(Section.section_name).all()
+    return render_template(
+        'admin/import_students.html',
+        summary=summary,
+        import_result=result,
+        preview_token=token,
+        preview_mode=False,
+        departments=departments,
+        years=years,
+        sections=sections,
+        import_role=scope['role'],
+    )
+
+@admin_bp.route('/import-students/template/<file_format>')
+@login_required
+@role_required('ADMIN', 'HOD', 'FACULTY')
+def student_import_template(file_format):
+    stream, filename = generate_import_template(file_format)
+    mime = (
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        if file_format.lower() in ('xlsx', 'excel')
+        else 'text/csv'
+    )
+    return send_file(stream, mimetype=mime, as_attachment=True, download_name=filename)
+
+@admin_bp.route('/import-students/error-report/<token>')
+@login_required
+@role_required('ADMIN', 'HOD', 'FACULTY')
+def download_import_error_report(token):
+    import json
+    if not token or not token.isalnum():
+        flash('Invalid error report token.', 'danger')
+        return redirect(url_for('admin.import_students'))
+    preview_path = os.path.join(
+        current_app.config['UPLOAD_FOLDER'], 'import_previews', f"{token}.json"
+    )
+    if not os.path.exists(preview_path):
+        flash('Error report not found.', 'warning')
+        return redirect(url_for('admin.import_students'))
+    with open(preview_path, 'r', encoding='utf-8') as preview_file:
+        summary = json.load(preview_file)
+    scope = _student_import_scope()
+    if not scope or (summary.get('_owner_id') != session.get('user_id') and scope['role'] != 'ADMIN'):
+        abort(403)
+    fmt = request.args.get('format', 'csv')
+    stream, filename = generate_import_error_report(
+        summary.get('invalid_records', []),
+        summary.get('duplicate_records', []),
+        summary.get('failed_rows', []),
+        fmt,
+    )
+    mime = (
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        if fmt.lower() in ('xlsx', 'excel')
+        else 'text/csv'
+    )
+    return send_file(stream, mimetype=mime, as_attachment=True, download_name=filename)
+
+
+@admin_bp.route('/import-history')
+@login_required
+@role_required('ADMIN', 'HOD', 'FACULTY')
+def student_import_history():
+    import json
+    scope = _student_import_scope()
+    if not scope:
+        abort(403)
+    query = StudentImportHistory.query
+    if scope['role'] == 'FACULTY':
+        query = query.filter_by(performed_by_id=session.get('user_id'))
+    rows = query.order_by(StudentImportHistory.created_at.desc()).limit(500).all()
+    if scope['role'] == 'HOD':
+        visible = []
+        for row in rows:
+            try:
+                stored_scope = json.loads(row.scope_data or '{}')
+            except (TypeError, ValueError):
+                continue
+            if stored_scope.get('department_id') == scope['department_id']:
+                visible.append(row)
+        rows = visible
+    return render_template('admin/import_history.html', import_history=rows, import_role=scope['role'])
 
 @admin_bp.route('/audit-logs')
 @login_required
@@ -574,7 +923,15 @@ def users():
         
     if search_query and search_query.strip():
         sq = f"%{search_query.strip()}%"
-        query = query.filter((User.username.ilike(sq)) | (User.email.ilike(sq)))
+        query = query.outerjoin(Faculty, Faculty.user_id == User.id).outerjoin(
+            Student, Student.user_id == User.id
+        ).filter(
+            (User.username.ilike(sq)) |
+            (Faculty.email.ilike(sq)) |
+            (Faculty.name.ilike(sq)) |
+            (Student.email.ilike(sq)) |
+            (Student.name.ilike(sq))
+        )
         
     users_list = query.order_by(User.id.asc()).all()
     roles_list = Role.query.all()
@@ -659,6 +1016,205 @@ SUBJECT RESULTS BREAKDOWN:
         headers={"Content-disposition": f"attachment; filename=HIT_Marksheet_Sem{semester}_{student.register_no}.txt"}
     )
 
+@admin_bp.route('/announcements', methods=['GET'])
+@login_required
+@role_required('ADMIN')
+def announcements():
+    from database.models import Announcement, Year, Section
+    from datetime import timedelta
+
+    # --- Filters ---
+    search = request.args.get('search', '').strip()
+    priority_filter = request.args.get('priority', '').strip()
+    category_filter = request.args.get('category', '').strip()
+    dept_id_filter = request.args.get('dept_id', '').strip()
+
+    query = Announcement.query
+
+    if search:
+        query = query.filter(
+            (Announcement.title.ilike(f'%{search}%')) |
+            (Announcement.message.ilike(f'%{search}%'))
+        )
+    if priority_filter:
+        query = query.filter(Announcement.priority == priority_filter)
+    if category_filter:
+        query = query.filter(Announcement.category == category_filter)
+    if dept_id_filter == '0':
+        query = query.filter(Announcement.department_id == None)
+    elif dept_id_filter:
+        try:
+            query = query.filter(Announcement.department_id == int(dept_id_filter))
+        except ValueError:
+            pass
+
+    all_announcements = query.order_by(Announcement.created_at.desc()).all()
+
+    # --- Stats ---
+    from datetime import datetime, timedelta
+    one_week_ago = datetime.utcnow() - timedelta(days=7)
+    total_count = Announcement.query.count()
+    urgent_count = Announcement.query.filter_by(priority='Urgent').count()
+    college_wide_count = Announcement.query.filter(
+        Announcement.department_id == None,
+        Announcement.year_id == None,
+        Announcement.section_id == None
+    ).count()
+    this_week_count = Announcement.query.filter(Announcement.created_at >= one_week_ago).count()
+
+    # Pre-load related data for dropdown selects
+    departments_list = Department.query.filter_by(is_active=True).all()
+    years_list = Year.query.all()
+    sections_list = Section.query.all()
+
+    return render_template(
+        'admin/announcements.html',
+        announcements=all_announcements,
+        departments=departments_list,
+        years=years_list,
+        sections=sections_list,
+        stats={
+            'total': total_count,
+            'urgent': urgent_count,
+            'college_wide': college_wide_count,
+            'this_week': this_week_count,
+        },
+        filters={
+            'search': search,
+            'priority': priority_filter,
+            'category': category_filter,
+            'dept_id': dept_id_filter,
+        }
+    )
+
+
+@admin_bp.route('/announcements/create', methods=['POST'])
+@login_required
+@role_required('ADMIN')
+def create_announcement():
+    from database.models import Announcement
+    import os
+
+    title = request.form.get('title', '').strip()
+    message = request.form.get('message', '').strip()
+    priority = request.form.get('priority', 'Normal')
+    category = request.form.get('category', 'General')
+    dept_id = request.form.get('department_id') or None
+    year_id = request.form.get('year_id') or None
+    section_id = request.form.get('section_id') or None
+
+    if not title or not message:
+        flash('Title and message are required.', 'danger')
+        return redirect(url_for('admin.announcements'))
+
+    # Convert empty strings to None for FK fields
+    dept_id = int(dept_id) if dept_id else None
+    year_id = int(year_id) if year_id else None
+    section_id = int(section_id) if section_id else None
+
+    # Determine the faculty_id for the admin user (use first faculty or None)
+    # For admin-created announcements, we use None for faculty_id
+    # (model has been updated to allow NULL)
+    attachment_path = None
+    attachment_name = None
+    if 'attachment' in request.files and request.files['attachment'].filename != '':
+        f = request.files['attachment']
+        ext = os.path.splitext(f.filename)[1].lower()
+        if ext in ['.pdf', '.docx', '.xlsx', '.jpg', '.jpeg', '.png']:
+            upload_dir = os.path.join(current_app.static_folder, 'uploads', 'announcements')
+            os.makedirs(upload_dir, exist_ok=True)
+            import time
+            safe_name = f"announcement_{int(time.time())}{ext}"
+            f.save(os.path.join(upload_dir, safe_name))
+            attachment_path = f'uploads/announcements/{safe_name}'
+            attachment_name = f.filename
+        else:
+            flash('Invalid file type. Allowed: PDF, DOCX, XLSX, JPG, PNG.', 'warning')
+
+    ann = Announcement(
+        title=title,
+        message=message,
+        priority=priority,
+        category=category,
+        department_id=dept_id,
+        year_id=year_id,
+        section_id=section_id,
+        faculty_id=None,
+        attachment_path=attachment_path,
+        attachment_name=attachment_name,
+    )
+    db.session.add(ann)
+    db.session.commit()
+
+    target_str = "College-Wide"
+    if dept_id:
+        dept_obj = Department.query.get(dept_id)
+        target_str = dept_obj.code if dept_obj else f"Dept #{dept_id}"
+
+    log_action('CREATE_ANNOUNCEMENT', f"Admin published announcement '{title}' (Priority: {priority}, Target: {target_str})")
+    flash(f'Announcement "{title}" published successfully!', 'success')
+    return redirect(url_for('admin.announcements'))
+
+
+@admin_bp.route('/announcements/<int:ann_id>/edit', methods=['POST'])
+@login_required
+@role_required('ADMIN')
+def edit_announcement(ann_id):
+    from database.models import Announcement
+
+    ann = Announcement.query.get(ann_id)
+    if not ann:
+        flash('Announcement not found.', 'danger')
+        return redirect(url_for('admin.announcements'))
+
+    ann.title = request.form.get('title', ann.title).strip()
+    ann.message = request.form.get('message', ann.message).strip()
+    ann.priority = request.form.get('priority', ann.priority)
+    ann.category = request.form.get('category', ann.category)
+
+    dept_id = request.form.get('department_id') or None
+    year_id = request.form.get('year_id') or None
+    section_id = request.form.get('section_id') or None
+
+    ann.department_id = int(dept_id) if dept_id else None
+    ann.year_id = int(year_id) if year_id else None
+    ann.section_id = int(section_id) if section_id else None
+
+    db.session.commit()
+    log_action('EDIT_ANNOUNCEMENT', f"Admin updated announcement #{ann_id}: '{ann.title}'")
+    flash(f'Announcement "{ann.title}" updated successfully.', 'success')
+    return redirect(url_for('admin.announcements'))
+
+
+@admin_bp.route('/announcements/<int:ann_id>/delete', methods=['POST'])
+@login_required
+@role_required('ADMIN')
+def delete_announcement(ann_id):
+    from database.models import Announcement
+    import os
+
+    ann = Announcement.query.get(ann_id)
+    if not ann:
+        flash('Announcement not found.', 'danger')
+        return redirect(url_for('admin.announcements'))
+
+    title = ann.title
+    # Remove attachment file if present
+    if ann.attachment_path:
+        try:
+            file_full_path = os.path.join(current_app.static_folder, ann.attachment_path)
+            if os.path.exists(file_full_path):
+                os.remove(file_full_path)
+        except Exception:
+            pass
+
+    db.session.delete(ann)
+    db.session.commit()
+    log_action('DELETE_ANNOUNCEMENT', f"Admin deleted announcement '{title}' (ID #{ann_id})")
+    flash(f'Announcement "{title}" has been permanently deleted.', 'info')
+    return redirect(url_for('admin.announcements'))
+
+
 @admin_bp.route('/students/<int:student_id>/view-marksheet/<int:semester>')
 @login_required
 @role_required('ADMIN', 'HOD')
@@ -687,5 +1243,118 @@ def view_student_marksheet(student_id, semester):
         'published_date': str(sem_res.published_date) if sem_res.published_date else None,
         'subjects': marks_data['by_subject']
     }
+
+
+@admin_bp.route('/attendance', methods=['GET', 'POST'])
+@login_required
+@role_required('ADMIN')
+def attendance():
+    """College-Wide Attendance Monitoring, Department Filtering, Inspection & Manual Correction."""
+    today_str = get_college_today().strftime('%Y-%m-%d')
+    sel_date = request.args.get('date') or request.form.get('date') or today_str
+    sel_dept = request.args.get('department_id', type=int)
+    sel_year = request.args.get('year_id', type=int)
+    sel_sec = request.args.get('section_id', type=int)
+    sel_sub = request.args.get('subject_id', type=int)
+    sel_period = request.args.get('period_number', type=int)
+    search_query = (request.args.get('search') or '').strip()
+
+    if request.method == 'POST':
+        session_id = request.form.get('session_id', type=int)
+        reason = request.form.get('correction_reason', '').strip()
+        sess_obj = AttendanceSession.query.get(session_id) if session_id else None
+        if not sess_obj:
+            flash('Attendance session not found.', 'danger')
+            return redirect(url_for('admin.attendance', date=sel_date))
+
+        records_dict = {}
+        for key, val in request.form.items():
+            if key.startswith('status_'):
+                records_dict[int(key.split('_')[1])] = val
+
+        _, changed_cnt, err = update_session_attendance(
+            sess_obj.id, records_dict, updated_by_user_id=session.get('user_id'), reason=reason
+        )
+        if err:
+            flash(err, 'danger')
+        else:
+            flash(f'Attendance updated successfully ({changed_cnt} correction(s) recorded in audit log).', 'success')
+        return redirect(url_for(
+            'admin.attendance',
+            date=sess_obj.date.strftime('%Y-%m-%d'),
+            department_id=sess_obj.department_id,
+            year_id=sess_obj.year_id,
+            section_id=sess_obj.section_id,
+            subject_id=sess_obj.subject_id,
+            period_number=sess_obj.period_number
+        ))
+
+    live_stats = get_live_attendance_stats(
+        target_date=sel_date, dept_id=sel_dept,
+        year_id=sel_year, section_id=sel_sec, period_number=sel_period
+    )
+
+    parsed_d, d_err = parse_attendance_date(sel_date)
+    sess_query = AttendanceSession.query
+    if not d_err:
+        sess_query = sess_query.filter_by(date=parsed_d)
+    if sel_dept:
+        sess_query = sess_query.filter_by(department_id=sel_dept)
+    if sel_year:
+        sess_query = sess_query.filter_by(year_id=sel_year)
+    if sel_sec:
+        sess_query = sess_query.filter_by(section_id=sel_sec)
+    if sel_sub:
+        sess_query = sess_query.filter_by(subject_id=sel_sub)
+    if sel_period in VALID_PERIODS:
+        sess_query = sess_query.filter_by(period_number=sel_period)
+
+    matched_sessions = sess_query.order_by(AttendanceSession.period_number.asc(), AttendanceSession.id.asc()).all()
+    inspect_session = matched_sessions[0] if matched_sessions else None
+    inspect_records = []
+    inspect_stats = None
+    if inspect_session:
+        inspect_stats = get_session_stats(inspect_session)
+        rec_query = (
+            db.session.query(AttendanceRecord, Student)
+            .join(Student, AttendanceRecord.student_id == Student.id)
+            .filter(AttendanceRecord.session_id == inspect_session.id)
+        )
+        if search_query:
+            sq = f"%{search_query}%"
+            rec_query = rec_query.filter((Student.register_no.ilike(sq)) | (Student.name.ilike(sq)))
+        inspect_records = rec_query.order_by(Student.register_no.asc()).all()
+
+    departments_list = Department.query.filter_by(is_active=True).order_by(Department.code.asc()).all()
+    years_list = Year.query.order_by(Year.year_number.asc()).all()
+    sections_list = Section.query.order_by(Section.section_name.asc()).all()
+    subjects_query = Subject.query
+    if sel_dept:
+        subjects_query = subjects_query.filter_by(department_id=sel_dept)
+    subjects_list = subjects_query.order_by(Subject.code.asc()).all()
+    audit_history = get_attendance_audit_history(dept_id=sel_dept, limit=30)
+
+    return render_template(
+        'admin/attendance.html',
+        live_stats=live_stats,
+        matched_sessions=matched_sessions,
+        inspect_session=inspect_session,
+        inspect_records=inspect_records,
+        inspect_stats=inspect_stats,
+        departments=departments_list,
+        years=years_list,
+        sections=sections_list,
+        subjects=subjects_list,
+        periods=VALID_PERIODS,
+        period_labels=PERIOD_LABELS,
+        sel_date=sel_date,
+        sel_dept=sel_dept,
+        sel_year=sel_year,
+        sel_sec=sel_sec,
+        sel_sub=sel_sub,
+        sel_period=sel_period,
+        search_query=search_query,
+        audit_history=audit_history
+    )
 
 

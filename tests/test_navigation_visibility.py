@@ -9,7 +9,7 @@ from database.models import db, Student, User, Role
 
 class TestNavigationVisibility(unittest.TestCase):
     def setUp(self):
-        self.app = create_app()
+        self.app = create_app({'TESTING': True})
         self.app.config['TESTING'] = True
         self.client = self.app.test_client()
         self.app_context = self.app.app_context()

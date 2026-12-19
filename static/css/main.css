@@ -455,27 +455,28 @@ body {
     text-transform: uppercase;
 }
 
-/* Detailed Profile Page (matching Screenshot 1) */
+/* Detailed Profile Page — Dark Theme */
 .profile-main-card {
-    background: #FFFFFF;
+    background: #131C2B;
     border-radius: 16px;
     padding: 24px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.40);
     margin-bottom: 24px;
+    border: 1px solid #2A3850;
 }
 
 .profile-section-title {
-    color: #0F2A4A;
+    color: #F5F7FA;
     font-size: 1.25rem;
     font-weight: 700;
     padding-bottom: 10px;
-    border-bottom: 2px solid #0284C7;
+    border-bottom: 2px solid #FFC400;
     margin-bottom: 20px;
 }
 
 .profile-pill-item {
-    background: #F0F7FF;
-    border: 1px solid #E0EDFB;
+    background: #192437;
+    border: 1px solid #2A3850;
     border-radius: 14px;
     padding: 12px 18px;
     margin-bottom: 14px;
@@ -485,7 +486,7 @@ body {
     font-size: 0.72rem;
     font-weight: 700;
     letter-spacing: 0.05em;
-    color: #64748B;
+    color: #7F8CA3;
     text-transform: uppercase;
     margin-bottom: 4px;
 }
@@ -493,7 +494,7 @@ body {
 .profile-pill-value {
     font-size: 1.05rem;
     font-weight: 700;
-    color: #0F172A;
+    color: #F5F7FA;
     word-break: break-word;
 }
 

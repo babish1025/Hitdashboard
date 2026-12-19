@@ -1,60 +1,137 @@
 {% extends "base.html" %}
 
-{% block title %}Bulk Student Import - Admin{% endblock %}
+{% block title %}Bulk Student Import - {{ import_role or 'Admin' }} | HIT{% endblock %}
 
 {% block content %}
 <div class="row mb-4">
-    <div class="col-12">
-        <h3 class="fw-bold text-warning"><i class="bi bi-file-earmark-excel me-2"></i> Bulk Student Import (CSV / XLSX)</h3>
-        <p class="text-white-50">Upload student records via Excel or CSV with automatic validation and duplicate detection.</p>
+  <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h3 class="fw-bold text-warning mb-1"><i class="bi bi-file-earmark-excel me-2"></i> Complete Student Information Import</h3>
+      <p class="text-white-50 mb-0">Upload, map, validate, preview and safely confirm student records.</p>
     </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-warning" href="{{ url_for('admin.student_import_history') }}"><i class="bi bi-clock-history me-1"></i>Import History</a>
+      <a class="btn btn-outline-success" href="{{ url_for('admin.student_import_template', file_format='xlsx') }}"><i class="bi bi-download me-1"></i> Download Excel Template</a>
+      <a class="btn btn-outline-info" href="{{ url_for('admin.student_import_template', file_format='csv') }}"><i class="bi bi-download me-1"></i> Download CSV Template</a>
+    </div>
+  </div>
 </div>
 
 <div class="row g-4">
-    <div class="col-md-5">
-        <div class="glass-card p-4">
-            <h5 class="fw-bold text-warning mb-3">Upload Student Sheet</h5>
-            <form method="POST" enctype="multipart/form-data">
-                <div class="mb-4">
-                    <label class="form-label text-white">Select File (.csv or .xlsx)</label>
-                    <input type="file" name="file" class="form-control bg-dark text-white border-warning" accept=".csv,.xlsx,.xls" required>
-                </div>
-                <button type="submit" class="btn btn-gold w-100 py-2">
-                    <i class="bi bi-upload me-1"></i> Upload & Process Sheet
-                </button>
-            </form>
+  <div class="col-lg-5">
+    <div class="glass-card p-4 h-100">
+      <h5 class="text-warning fw-bold mb-3"><i class="bi bi-1-circle me-2"></i>Upload &amp; Academic Mapping</h5>
+      <form method="POST" enctype="multipart/form-data">
+        <div class="mb-3">
+          <label class="form-label text-white">Student file (.csv, .xlsx or .xls)</label>
+          <input type="file" name="file" class="form-control bg-dark text-white border-warning" accept=".csv,.xlsx,.xls" required>
         </div>
+        <div class="row g-2">
+          <div class="col-md-4">
+            <label class="form-label text-white-50 small">Department (select if absent from file)</label>
+            <select name="academic_department" class="form-select bg-dark text-white" required>
+              <option value="">Select department</option>
+              {% for dept in departments or [] %}<option value="{{ dept.code }}" {% if import_role in ['HOD', 'FACULTY'] %}selected{% endif %}>{{ dept.code }} - {{ dept.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label text-white-50 small">Year of study (select if absent)</label>
+            <select name="academic_year" class="form-select bg-dark text-white" required>
+              <option value="">Select year</option>
+              {% for year in years or [] %}<option value="{{ year.year_number }}">{{ year.year_name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label text-white-50 small">Section (select if absent from file)</label>
+            <select name="academic_section" class="form-select bg-dark text-white" required>
+              <option value="">Select section</option>
+              {% for section in sections or [] %}<option value="{{ section.section_name }}">{{ section.section_name }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <details class="mt-3">
+          <summary class="text-warning">Optional manual column mapping</summary>
+          <div class="row g-2 mt-1">
+            <div class="col-6"><input name="mapping_register_no" class="form-control form-control-sm bg-dark text-white" placeholder="Source: REG NO"></div>
+            <div class="col-6"><input name="mapping_name" class="form-control form-control-sm bg-dark text-white" placeholder="Source: STUDENT NAME"></div>
+            <div class="col-6"><input name="mapping_department" class="form-control form-control-sm bg-dark text-white" placeholder="Source: DEPARTMENT"></div>
+            <div class="col-6"><input name="mapping_year" class="form-control form-control-sm bg-dark text-white" placeholder="Source: YEAR"></div>
+            <div class="col-6"><input name="mapping_section" class="form-control form-control-sm bg-dark text-white" placeholder="Source: SECTION"></div>
+          </div>
+        </details>
+        <button class="btn btn-gold w-100 mt-3"><i class="bi bi-search me-1"></i> Upload, Validate &amp; Preview</button>
+      </form>
     </div>
+  </div>
 
-    <div class="col-md-7">
-        <div class="glass-card p-4">
-            <h5 class="fw-bold text-warning mb-3">Format Specifications</h5>
-            <p class="text-white-50 small">Your Excel/CSV file should contain the following column headers:</p>
-            <ul class="text-white small">
-                <li><code>Register Number</code> (e.g. 25CSE010)</li>
-                <li><code>Student Name</code> (e.g. Anand K)</li>
-                <li><code>Department</code> (e.g. CSE, ECE, AIDS, MECH)</li>
-                <li><code>Year</code> (e.g. 2, 3)</li>
-                <li><code>Section</code> (e.g. A, B)</li>
-                <li><code>WhatsApp</code> (e.g. 9876543210)</li>
-            </ul>
-        </div>
+  <div class="col-lg-7">
+    <div class="glass-card p-4 h-100">
+      <h5 class="text-warning fw-bold mb-3"><i class="bi bi-list-check me-2"></i>Supported Student Fields</h5>
+      <div class="row g-2 small text-white-50">
+        {% set fields = ["SNO","REG NO","STUDENT NAME","AADHAR NO","STUDENT DOB","GENDER","QUOTA","BLOOD GROUP","COMMUNITY","DAY/HOSTELLER","WHATSAPP NO","PERSONAL MOBILE NO","FATHER NAME","FATHER MOBILE NO","MOTHER NAME","MOTHER MOBILE NO","ADDRESS LINE 1-5","PINCODE","DEPARTMENT","ADMISSION YEAR","ACADEMIC YEAR","YEAR","SEMESTER","SECTION","ATTENDANCE PERCENTAGE","CGPA"] %}
+        {% for field in fields %}<div class="col-md-6 col-xl-4"><code>{{ field }}</code></div>{% endfor %}
+      </div>
+      <hr class="border-secondary">
+      <p class="small text-white-50 mb-0">Required for each new student: Register Number and Student Name. This CSV does not include Department, Year of Study or Section; select these above before uploading. Admission year and semester are imported only when provided in the file.</p>
     </div>
+  </div>
 </div>
 
 {% if summary %}
-<div class="row mt-4">
-    <div class="col-12">
-        <div class="glass-card p-4">
-            <h5 class="fw-bold text-warning mb-3">Import Results Summary</h5>
-            <div class="row text-center mb-3">
-                <div class="col-3"><div class="p-2 border border-secondary rounded"><h4 class="text-white mb-0">{{ summary.total_rows }}</h4><small class="text-white-50">Total Rows</small></div></div>
-                <div class="col-3"><div class="p-2 border border-success rounded"><h4 class="text-success mb-0">{{ summary.valid_count }}</h4><small class="text-success">Valid / Imported</small></div></div>
-                <div class="col-3"><div class="p-2 border border-warning rounded"><h4 class="text-warning mb-0">{{ summary.duplicate_count }}</h4><small class="text-warning">Duplicates Skipped</small></div></div>
-                <div class="col-3"><div class="p-2 border border-danger rounded"><h4 class="text-danger mb-0">{{ summary.invalid_count }}</h4><small class="text-danger">Invalid Rows</small></div></div>
-            </div>
+<div class="row mt-4 g-4">
+  <div class="col-12">
+    <div class="glass-card p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <h5 class="text-warning fw-bold mb-0">{% if preview_mode %}<i class="bi bi-eye me-2"></i>Data Preview &amp; Confirmation{% else %}<i class="bi bi-check2-circle me-2"></i>Import Results{% endif %}</h5>
+        {% if preview_token and (summary.invalid_count or summary.duplicate_count or (import_result and import_result.failed_count)) %}
+        <div class="d-flex gap-2">
+          <a class="btn btn-sm btn-outline-danger" href="{{ url_for('admin.download_import_error_report', token=preview_token, format='csv') }}">Error CSV</a>
+          <a class="btn btn-sm btn-outline-danger" href="{{ url_for('admin.download_import_error_report', token=preview_token, format='xlsx') }}">Error Excel</a>
+        </div>{% endif %}
+      </div>
+      <div class="row g-3 text-center">
+        <div class="col-6 col-md-3"><div class="p-3 border border-secondary rounded"><h3>{{ summary.total_rows }}</h3><small class="text-white-50">Total</small></div></div>
+        <div class="col-6 col-md-3"><div class="p-3 border border-success rounded"><h3 class="text-success">{% if import_result %}{{ import_result.imported_count }}{% else %}{{ summary.valid_count }}{% endif %}</h3><small class="text-success">Valid / Imported</small></div></div>
+        <div class="col-6 col-md-3"><div class="p-3 border border-warning rounded"><h3 class="text-warning">{{ summary.duplicate_count }}</h3><small class="text-warning">Duplicates</small></div></div>
+        <div class="col-6 col-md-3"><div class="p-3 border border-danger rounded"><h3 class="text-danger">{% if import_result %}{{ import_result.failed_count + summary.invalid_count }}{% else %}{{ summary.invalid_count }}{% endif %}</h3><small class="text-danger">Invalid / Failed</small></div></div>
+      </div>
+      {% if preview_mode %}
+      <div class="alert alert-warning mt-3 mb-0 py-2 small">
+        <i class="bi bi-info-circle me-1"></i><strong>Preview Only:</strong> Records have been validated but are <strong>not yet saved</strong> to the database. Click <strong>Confirm Import</strong> below to persist them.
+      </div>
+      <form method="POST" action="{{ url_for('admin.confirm_import_students') }}" class="mt-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="preview_token" value="{{ preview_token }}">
+        {% if summary.duplicate_count %}
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" name="confirm_overwrite" id="confirmOverwrite">
+          <label class="form-check-label text-warning" for="confirmOverwrite">Explicitly update matching register numbers. Leave unchecked to safely skip duplicates.</label>
+        </div>{% endif %}
+        <div class="d-flex justify-content-end gap-2">
+          <a class="btn btn-outline-secondary" href="{{ url_for('admin.import_students') }}">Cancel</a>
+          <button class="btn btn-gold" {% if not summary.valid_count and not summary.duplicate_count %}disabled{% endif %}><i class="bi bi-check2-circle me-1"></i> Confirm Import</button>
         </div>
+      </form>{% endif %}
     </div>
+  </div>
+
+  {% if summary.valid_records %}
+  <div class="col-12"><div class="glass-card p-4">
+    <h6 class="text-success fw-bold">Valid Records ({{ summary.valid_records|length }})</h6>
+    <div class="table-responsive"><table class="table table-custom table-sm align-middle">
+      <thead><tr><th>Row</th><th>Register No</th><th>Name</th><th>Department</th><th>Year / Section</th><th>DOB</th><th>Mobile</th><th>CGPA</th><th>Attendance</th></tr></thead>
+      <tbody>{% for r in summary.valid_records %}<tr><td>{{ r.row }}</td><td class="text-warning">{{ r.register_no }}</td><td>{{ r.name }}</td><td>{{ r.department_code }}</td><td>{{ r.year_num }} / {{ r.section_name }}</td><td>{{ r.dob or '—' }}</td><td>{{ r.mobile or '—' }}</td><td>{{ r.cgpa if r.cgpa is not none else '—' }}</td><td>{{ r.attendance_percentage if r.attendance_percentage is not none else '—' }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div></div>{% endif %}
+
+  {% if summary.invalid_records or summary.duplicate_records %}
+  <div class="col-12"><div class="glass-card p-4">
+    <h6 class="text-danger fw-bold">Invalid &amp; Duplicate Records</h6>
+    <div class="table-responsive"><table class="table table-custom table-sm"><thead><tr><th>Row</th><th>Register No</th><th>Name</th><th>Issue</th><th>Reason</th></tr></thead><tbody>
+      {% for item in summary.invalid_records %}<tr><td>{{ item.row }}</td><td>{{ item.reg_no }}</td><td>{{ item.name }}</td><td><span class="badge bg-danger">Invalid</span></td><td>{{ item.reason }}</td></tr>{% endfor %}
+      {% for item in summary.duplicate_records %}<tr><td>{{ item.row }}</td><td>{{ item.reg_no }}</td><td>{{ item.name }}</td><td><span class="badge bg-warning text-dark">Duplicate</span></td><td>{{ item.reason }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div></div>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

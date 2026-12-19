@@ -115,71 +115,306 @@
     </div>
 
     <!-- Edit Faculty Modal -->
-    <div class="modal fade" id="editFacultyModal{{ f.id }}" tabindex="-1">
-        <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content bg-dark text-white border-warning">
-                <form method="POST" action="{{ url_for('admin.edit_faculty_by_id', faculty_id=f.id) }}">
-                    <div class="modal-header border-warning">
-                        <h5 class="modal-title text-warning fw-bold"><i class="bi bi-pencil-square me-2"></i> Edit Faculty · {{ f.faculty_id_code }}</h5>
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                    </div>
-                    <div class="modal-body p-4">
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label text-warning small fw-bold">Faculty Full Name</label>
-                                <input type="text" name="name" class="form-control bg-secondary text-white border-0" value="{{ f.name }}" required>
+    <div class="modal fade edit-faculty-modal" id="editFacultyModal{{ f.id }}" tabindex="-1" aria-labelledby="editFacultyModalLabel{{ f.id }}" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <form method="POST" action="{{ url_for('admin.edit_faculty_by_id', faculty_id=f.id) }}" enctype="multipart/form-data" id="editFacForm{{ f.id }}">
+                    <!-- Modal Header -->
+                    <div class="modal-header">
+                        <div class="d-flex align-items-center">
+                            <div class="modal-icon-badge me-3">
+                                <i class="bi bi-person-gear"></i>
                             </div>
-                            <div class="col-md-6">
-                                <label class="form-label text-warning small fw-bold">Department</label>
-                                <select name="department_id" class="form-select bg-secondary text-white border-0">
-                                    {% for d in departments %}
-                                        <option value="{{ d.id }}" {% if f.department_id == d.id %}selected{% endif %}>{{ d.code }} - {{ d.name }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label text-warning small fw-bold">Designation</label>
-                                <select name="designation" class="form-select bg-secondary text-white border-0">
-                                    <option value="Professor" {% if f.designation == 'Professor' %}selected{% endif %}>Professor</option>
-                                    <option value="Associate Professor" {% if f.designation == 'Associate Professor' %}selected{% endif %}>Associate Professor</option>
-                                    <option value="Assistant Professor" {% if f.designation == 'Assistant Professor' %}selected{% endif %}>Assistant Professor</option>
-                                    <option value="Professor & HOD" {% if f.designation == 'Professor & HOD' %}selected{% endif %}>Professor & HOD</option>
-                                    <option value="Lab Instructor" {% if f.designation == 'Lab Instructor' %}selected{% endif %}>Lab Instructor</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label text-warning small fw-bold">Email</label>
-                                <input type="email" name="email" class="form-control bg-secondary text-white border-0" value="{{ f.email }}" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label text-warning small fw-bold">Mobile</label>
-                                <input type="text" name="mobile" class="form-control bg-secondary text-white border-0" value="{{ f.mobile }}" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label text-warning small fw-bold">WhatsApp / Personal No</label>
-                                <input type="text" name="whatsapp" class="form-control bg-secondary text-white border-0" value="{{ f.whatsapp or f.mobile }}">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label text-warning small fw-bold">Qualification</label>
-                                <input type="text" name="qualification" class="form-control bg-secondary text-white border-0" value="{{ f.qualification or 'M.E., Ph.D.' }}">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label text-warning small fw-bold">Specialization</label>
-                                <input type="text" name="specialization" class="form-control bg-secondary text-white border-0" value="{{ f.specialization or 'Computer Science' }}">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label text-warning small fw-bold">Experience</label>
-                                <input type="text" name="experience" class="form-control bg-secondary text-white border-0" value="{{ f.experience or '8 Years' }}">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label text-warning small fw-bold">District</label>
-                                <input type="text" name="district" class="form-control bg-secondary text-white border-0" value="{{ f.district or 'Coimbatore' }}">
+                            <div>
+                                <h5 class="modal-title fw-bold mb-0" id="editFacultyModalLabel{{ f.id }}">
+                                    Edit Faculty · <span class="text-warning">{{ f.faculty_id_code }}</span>
+                                </h5>
+                                <small class="text-white-50">{{ f.department.name }} ({{ f.department.code }}) · {{ f.designation }}</small>
                             </div>
                         </div>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
-                    <div class="modal-footer border-warning">
+
+                    <!-- Modal Body -->
+                    <div class="modal-body p-4">
+                        <!-- 5-Tab Navigation Bar -->
+                        <ul class="nav nav-pills modal-nav-pills flex-wrap mb-4" id="editFacTabs{{ f.id }}" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="tab-btn-fac-personal-{{ f.id }}" data-bs-toggle="tab" data-bs-target="#tab-fac-personal-{{ f.id }}" type="button" role="tab">
+                                    <i class="bi bi-person-badge-fill me-1"></i> 1. Personal Details
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="tab-btn-fac-prof-{{ f.id }}" data-bs-toggle="tab" data-bs-target="#tab-fac-prof-{{ f.id }}" type="button" role="tab">
+                                    <i class="bi bi-briefcase-fill me-1"></i> 2. Professional Details
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="tab-btn-fac-contact-{{ f.id }}" data-bs-toggle="tab" data-bs-target="#tab-fac-contact-{{ f.id }}" type="button" role="tab">
+                                    <i class="bi bi-geo-alt-fill me-1"></i> 3. Contact & Communication
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="tab-btn-fac-subjects-{{ f.id }}" data-bs-toggle="tab" data-bs-target="#tab-fac-subjects-{{ f.id }}" type="button" role="tab">
+                                    <i class="bi bi-journal-bookmark-fill me-1"></i> 4. Subject Assignments
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="tab-btn-fac-review-{{ f.id }}" data-bs-toggle="tab" data-bs-target="#tab-fac-review-{{ f.id }}" type="button" role="tab">
+                                    <i class="bi bi-check2-circle me-1"></i> 5. Review & Save
+                                </button>
+                            </li>
+                        </ul>
+
+                        <!-- Tab Panes Content -->
+                        <div class="tab-content" id="editFacTabContent{{ f.id }}">
+                            
+                            <!-- TAB 1: PERSONAL DETAILS -->
+                            <div class="tab-pane fade show active" id="tab-fac-personal-{{ f.id }}" role="tabpanel">
+                                <div class="modal-section-card">
+                                    <div class="modal-section-title">
+                                        <i class="bi bi-camera-fill me-2"></i> Faculty Profile Photograph
+                                    </div>
+                                    <div class="row align-items-center g-3">
+                                        <div class="col-auto text-center">
+                                            {% if f.photo_path %}
+                                                <img src="{{ url_for('static', filename=f.photo_path) }}" class="rounded-3 border border-secondary shadow-sm" width="80" height="80" style="object-fit: cover;" alt="{{ f.name }}">
+                                            {% else %}
+                                                <div class="avatar-initial-box mx-auto" style="width: 80px; height: 80px; font-size: 2rem; border-radius: 10px;">
+                                                    {{ f.name[:1]|upper }}
+                                                </div>
+                                            {% endif %}
+                                        </div>
+                                        <div class="col">
+                                            <label class="form-label small fw-bold">Upload / Replace Photo</label>
+                                            <input type="file" name="photo" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp">
+                                            <div class="small text-muted mt-1">Accepted: JPG, JPEG, PNG, WEBP (Max 5 MB). Leave empty to keep existing photo.</div>
+                                            {% if f.photo_path %}
+                                            <div class="form-check mt-2">
+                                                <input class="form-check-input" type="checkbox" name="remove_photo" value="1" id="removePhoto{{ f.id }}">
+                                                <label class="form-check-label small text-danger fw-bold" for="removePhoto{{ f.id }}">
+                                                    <i class="bi bi-trash me-1"></i> Remove current profile photograph (restore default avatar)
+                                                </label>
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="modal-section-card">
+                                    <div class="modal-section-title">
+                                        <i class="bi bi-person-lines-fill me-2"></i> Identity & Contact Details
+                                    </div>
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">Faculty Full Name <span class="text-danger">*</span></label>
+                                            <input type="text" name="name" class="form-control" value="{{ f.name }}" required>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">Faculty ID <span class="badge bg-secondary ms-1">Read-Only</span></label>
+                                            <input type="text" class="form-control bg-secondary text-white opacity-75" value="{{ f.faculty_id_code }}" readonly disabled>
+                                            <small class="text-muted">Permanent system identifier (cannot be modified)</small>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">Date of Birth</label>
+                                            <input type="date" name="dob" class="form-control" value="{{ f.dob.strftime('%Y-%m-%d') if f.dob else '' }}">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">Gender</label>
+                                            <select name="gender" class="form-select">
+                                                <option value="Male" {% if (f.gender or 'Male')|lower == 'male' %}selected{% endif %}>Male</option>
+                                                <option value="Female" {% if (f.gender or '')|lower == 'female' %}selected{% endif %}>Female</option>
+                                                <option value="Other" {% if (f.gender or '')|lower == 'other' %}selected{% endif %}>Other</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">Blood Group</label>
+                                            <select name="blood_group" class="form-select">
+                                                {% for bg in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] %}
+                                                    <option value="{{ bg }}" {% if (f.blood_group or 'O+') == bg %}selected{% endif %}>{{ bg }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">Official Email Address <span class="text-danger">*</span></label>
+                                            <input type="email" name="email" class="form-control" value="{{ f.email }}" required>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">Mobile Number <span class="text-danger">*</span></label>
+                                            <input type="text" name="mobile" class="form-control" value="{{ f.mobile }}" required>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">WhatsApp / Personal Number</label>
+                                            <input type="text" name="whatsapp" class="form-control" value="{{ f.whatsapp or f.mobile }}">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- TAB 2: PROFESSIONAL DETAILS -->
+                            <div class="tab-pane fade" id="tab-fac-prof-{{ f.id }}" role="tabpanel">
+                                <div class="modal-section-card">
+                                    <div class="modal-section-title">
+                                        <i class="bi bi-briefcase-fill me-2"></i> Academic Role & Status
+                                    </div>
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">Department <span class="text-danger">*</span></label>
+                                            <select name="department_id" class="form-select" required>
+                                                {% for d in departments %}
+                                                    <option value="{{ d.id }}" {% if f.department_id == d.id %}selected{% endif %}>{{ d.code }} - {{ d.name }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">Designation</label>
+                                            <select name="designation" class="form-select">
+                                                <option value="Professor" {% if f.designation == 'Professor' %}selected{% endif %}>Professor</option>
+                                                <option value="Associate Professor" {% if f.designation == 'Associate Professor' %}selected{% endif %}>Associate Professor</option>
+                                                <option value="Assistant Professor" {% if f.designation == 'Assistant Professor' %}selected{% endif %}>Assistant Professor</option>
+                                                <option value="Professor & HOD" {% if f.designation == 'Professor & HOD' %}selected{% endif %}>Professor & HOD</option>
+                                                <option value="Lab Instructor" {% if f.designation == 'Lab Instructor' %}selected{% endif %}>Lab Instructor</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">Qualification</label>
+                                            <input type="text" name="qualification" class="form-control" value="{{ f.qualification or 'M.E., Ph.D.' }}">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">Specialization</label>
+                                            <input type="text" name="specialization" class="form-control" value="{{ f.specialization or 'Computer Science' }}">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">Experience</label>
+                                            <input type="text" name="experience" class="form-control" value="{{ f.experience or '8 Years' }}">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">Joining Date</label>
+                                            <input type="date" name="joining_date" class="form-control" value="{{ f.joining_date.strftime('%Y-%m-%d') if f.joining_date else '' }}">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">Account Status</label>
+                                            <select name="is_active" class="form-select">
+                                                <option value="1" {% if f.is_active %}selected{% endif %}>Active Account</option>
+                                                <option value="0" {% if not f.is_active %}selected{% endif %}>Inactive / Suspended</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">Account Role <span class="badge bg-secondary ms-1">Read-Only</span></label>
+                                            <input type="text" class="form-control bg-secondary text-white opacity-75" value="{{ f.user.role.name if f.user else ('HOD' if f.is_hod else 'FACULTY') }}" readonly disabled>
+                                            <small class="text-muted">Security account authorization role</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- TAB 3: CONTACT & COMMUNICATION -->
+                            <div class="tab-pane fade" id="tab-fac-contact-{{ f.id }}" role="tabpanel">
+                                <div class="modal-section-card">
+                                    <div class="modal-section-title">
+                                        <i class="bi bi-geo-alt-fill me-2"></i> Address & Location Details
+                                    </div>
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">District</label>
+                                            <input type="text" name="district" class="form-control" value="{{ f.district or 'Coimbatore' }}">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">State</label>
+                                            <input type="text" name="state" class="form-control" value="{{ f.state or 'Tamil Nadu' }}">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-bold">PIN Code (6 digits)</label>
+                                            <input type="text" name="pincode" maxlength="6" pattern="[0-9]{6}" class="form-control" value="{{ f.pincode or '641032' }}">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label small fw-bold">Communication Address</label>
+                                            <textarea name="communication_address" rows="3" class="form-control" placeholder="House/Flat No., Street, Area, City">{{ f.communication_address or f.address or '' }}</textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- TAB 4: SUBJECT ASSIGNMENTS -->
+                            <div class="tab-pane fade" id="tab-fac-subjects-{{ f.id }}" role="tabpanel">
+                                <div class="modal-section-card">
+                                    <div class="modal-section-title d-flex justify-content-between align-items-center">
+                                        <span><i class="bi bi-journal-bookmark-fill me-2"></i> Academic & Subject Assignments</span>
+                                        <span class="badge bg-secondary">Read-Only</span>
+                                    </div>
+                                    {% if f.department and f.department.subjects %}
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered align-middle mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Subject Code</th>
+                                                    <th>Subject Name</th>
+                                                    <th>Semester</th>
+                                                    <th>Credits</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for sub in f.department.subjects %}
+                                                <tr>
+                                                    <td><span class="badge bg-dark border border-secondary">{{ sub.code }}</span></td>
+                                                    <td class="fw-bold">{{ sub.name }}</td>
+                                                    <td>Semester {{ sub.semester }}</td>
+                                                    <td><span class="badge bg-primary">{{ sub.credits }} Credits</span></td>
+                                                </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    {% else %}
+                                    <div class="p-3 text-center text-muted">
+                                        <i class="bi bi-info-circle me-1"></i> No active subject assignments found for this department.
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <!-- TAB 5: REVIEW & SAVE -->
+                            <div class="tab-pane fade" id="tab-fac-review-{{ f.id }}" role="tabpanel">
+                                <div class="modal-section-card">
+                                    <div class="modal-section-title">
+                                        <i class="bi bi-clipboard-check-fill me-2"></i> Review Faculty Information Before Saving
+                                    </div>
+                                    <div class="row g-3">
+                                        <div class="col-md-6">
+                                            <div class="p-3 rounded border border-secondary" style="background: rgba(255,255,255,0.03);">
+                                                <div class="small text-muted">FACULTY MEMBER</div>
+                                                <div class="fw-bold fs-5 text-warning">{{ f.name }}</div>
+                                                <div class="small text-white-50">ID: <strong>{{ f.faculty_id_code }}</strong> · Role: <strong>{{ f.user.role.name if f.user else ('HOD' if f.is_hod else 'FACULTY') }}</strong></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="p-3 rounded border border-secondary" style="background: rgba(255,255,255,0.03);">
+                                                <div class="small text-muted">DEPARTMENT & POSITION</div>
+                                                <div class="fw-bold text-info">{{ f.designation }}</div>
+                                                <div class="small text-white-50">{{ f.department.name }} ({{ f.department.code }})</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-12">
+                                            <div class="alert alert-warning mb-0 d-flex align-items-center">
+                                                <i class="bi bi-info-circle-fill fs-4 me-3"></i>
+                                                <div>
+                                                    <strong>Ready to update record:</strong> Clicking <strong>Save Changes</strong> will synchronize all personal, professional, contact, and profile photograph changes across the administrative portal and faculty profiles.
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- Modal Footer -->
+                    <div class="modal-footer">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-warning fw-bold">Save Changes</button>
+                        <button type="submit" class="btn btn-warning fw-bold">
+                            <i class="bi bi-check2-circle me-1"></i> Save Changes
+                        </button>
                     </div>
                 </form>
             </div>
@@ -259,4 +494,206 @@
         </div>
     </div>
 </div>
+
+<!-- Scoped Styles for Edit Faculty Modal (Supporting Light, Dark, and Auto Themes) -->
+<style>
+/* Scoped Edit Faculty Modal Styles */
+.edit-faculty-modal .modal-content {
+    border-radius: 12px;
+    overflow: hidden;
+}
+.edit-faculty-modal .modal-icon-badge {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+}
+.edit-faculty-modal .modal-section-card {
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 16px;
+}
+.edit-faculty-modal .modal-section-title {
+    font-weight: 700;
+    padding-bottom: 8px;
+    margin-bottom: 16px;
+    font-size: 0.95rem;
+}
+
+/* Light Theme overrides */
+html[data-theme="light"] .edit-faculty-modal .modal-content {
+    background-color: #FFFFFF !important;
+    border: 1px solid #E2E8F0 !important;
+    color: #1E293B !important;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1) !important;
+}
+html[data-theme="light"] .edit-faculty-modal .modal-header {
+    background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
+    border-bottom: 2px solid #F5B800 !important;
+    color: #FFFFFF !important;
+}
+html[data-theme="light"] .edit-faculty-modal .modal-header .modal-title,
+html[data-theme="light"] .edit-faculty-modal .modal-header small {
+    color: #FFFFFF !important;
+}
+html[data-theme="light"] .edit-faculty-modal .modal-header .btn-close {
+    filter: invert(1) !important;
+}
+html[data-theme="light"] .edit-faculty-modal .modal-icon-badge {
+    background: rgba(255, 255, 255, 0.2) !important;
+    color: #FFD700 !important;
+}
+html[data-theme="light"] .edit-faculty-modal .modal-body {
+    background-color: #F8FAFC !important;
+    color: #1E293B !important;
+}
+html[data-theme="light"] .edit-faculty-modal .modal-footer {
+    background-color: #FFFFFF !important;
+    border-top: 1px solid #E2E8F0 !important;
+}
+html[data-theme="light"] .edit-faculty-modal .modal-section-card {
+    background: #FFFFFF !important;
+    border: 1px solid #E2E8F0 !important;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05) !important;
+}
+html[data-theme="light"] .edit-faculty-modal .modal-section-title {
+    color: #1E3A8A !important;
+    border-bottom: 2px solid #F5B800 !important;
+}
+html[data-theme="light"] .edit-faculty-modal .form-control,
+html[data-theme="light"] .edit-faculty-modal .form-select {
+    background-color: #FFFFFF !important;
+    border: 1.5px solid #CBD5E1 !important;
+    color: #0F172A !important;
+}
+html[data-theme="light"] .edit-faculty-modal .form-control:focus,
+html[data-theme="light"] .edit-faculty-modal .form-select:focus {
+    border-color: #2563EB !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
+}
+html[data-theme="light"] .edit-faculty-modal .form-label {
+    color: #1E3A8A !important;
+}
+html[data-theme="light"] .edit-faculty-modal .modal-nav-pills .nav-link {
+    background: #E2E8F0 !important;
+    color: #475569 !important;
+    font-weight: 600 !important;
+    border-radius: 8px !important;
+    margin-right: 6px !important;
+    margin-bottom: 6px !important;
+    padding: 8px 14px !important;
+    font-size: 0.85rem !important;
+}
+html[data-theme="light"] .edit-faculty-modal .modal-nav-pills .nav-link.active {
+    background: #2563EB !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 2px 4px rgba(37, 99, 235, 0.25) !important;
+}
+html[data-theme="light"] .edit-faculty-modal .table {
+    color: #1E293B !important;
+    background-color: #FFFFFF !important;
+}
+html[data-theme="light"] .edit-faculty-modal .table thead th {
+    background-color: #F1F5F9 !important;
+    color: #1E3A8A !important;
+    border-bottom: 2px solid #CBD5E1 !important;
+}
+html[data-theme="light"] .edit-faculty-modal .table td {
+    border-color: #E2E8F0 !important;
+}
+
+/* Dark Theme overrides */
+html[data-theme="dark"] .edit-faculty-modal .modal-content,
+:root:not([data-theme="light"]) .edit-faculty-modal .modal-content {
+    background-color: #0F172A !important;
+    border: 1px solid rgba(255, 196, 0, 0.35) !important;
+    color: #F8FAFC !important;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6) !important;
+}
+html[data-theme="dark"] .edit-faculty-modal .modal-header,
+:root:not([data-theme="light"]) .edit-faculty-modal .modal-header {
+    background: linear-gradient(135deg, #0A1128 0%, #172554 100%) !important;
+    border-bottom: 2px solid #FFC400 !important;
+}
+html[data-theme="dark"] .edit-faculty-modal .modal-icon-badge,
+:root:not([data-theme="light"]) .edit-faculty-modal .modal-icon-badge {
+    background: rgba(255, 196, 0, 0.15) !important;
+    color: #FFC400 !important;
+}
+html[data-theme="dark"] .edit-faculty-modal .modal-body,
+:root:not([data-theme="light"]) .edit-faculty-modal .modal-body {
+    background-color: #0B132B !important;
+    color: #F8FAFC !important;
+}
+html[data-theme="dark"] .edit-faculty-modal .modal-footer,
+:root:not([data-theme="light"]) .edit-faculty-modal .modal-footer {
+    background-color: #0F172A !important;
+    border-top: 1px solid rgba(255, 196, 0, 0.25) !important;
+}
+html[data-theme="dark"] .edit-faculty-modal .modal-section-card,
+:root:not([data-theme="light"]) .edit-faculty-modal .modal-section-card {
+    background: #131E3A !important;
+    border: 1px solid #1E293B !important;
+}
+html[data-theme="dark"] .edit-faculty-modal .modal-section-title,
+:root:not([data-theme="light"]) .edit-faculty-modal .modal-section-title {
+    color: #FFC400 !important;
+    border-bottom: 2px solid rgba(255, 196, 0, 0.3) !important;
+}
+html[data-theme="dark"] .edit-faculty-modal .form-control,
+html[data-theme="dark"] .edit-faculty-modal .form-select,
+:root:not([data-theme="light"]) .edit-faculty-modal .form-control,
+:root:not([data-theme="light"]) .edit-faculty-modal .form-select {
+    background-color: #1E293B !important;
+    border: 1.5px solid #334155 !important;
+    color: #F8FAFC !important;
+}
+html[data-theme="dark"] .edit-faculty-modal .form-control:focus,
+html[data-theme="dark"] .edit-faculty-modal .form-select:focus,
+:root:not([data-theme="light"]) .edit-faculty-modal .form-control:focus,
+:root:not([data-theme="light"]) .edit-faculty-modal .form-select:focus {
+    border-color: #FFC400 !important;
+    box-shadow: 0 0 0 3px rgba(255, 196, 0, 0.2) !important;
+}
+html[data-theme="dark"] .edit-faculty-modal .form-label,
+:root:not([data-theme="light"]) .edit-faculty-modal .form-label {
+    color: #F8FAFC !important;
+}
+html[data-theme="dark"] .edit-faculty-modal .modal-nav-pills .nav-link,
+:root:not([data-theme="light"]) .edit-faculty-modal .modal-nav-pills .nav-link {
+    background: #1E293B !important;
+    color: #94A3B8 !important;
+    font-weight: 600 !important;
+    border-radius: 8px !important;
+    margin-right: 6px !important;
+    margin-bottom: 6px !important;
+    padding: 8px 14px !important;
+    font-size: 0.85rem !important;
+}
+html[data-theme="dark"] .edit-faculty-modal .modal-nav-pills .nav-link.active,
+:root:not([data-theme="light"]) .edit-faculty-modal .modal-nav-pills .nav-link.active {
+    background: #FFC400 !important;
+    color: #000000 !important;
+    font-weight: 700 !important;
+    box-shadow: 0 2px 4px rgba(255, 196, 0, 0.3) !important;
+}
+html[data-theme="dark"] .edit-faculty-modal .table,
+:root:not([data-theme="light"]) .edit-faculty-modal .table {
+    color: #F8FAFC !important;
+    background-color: #131E3A !important;
+}
+html[data-theme="dark"] .edit-faculty-modal .table thead th,
+:root:not([data-theme="light"]) .edit-faculty-modal .table thead th {
+    background-color: #0F172A !important;
+    color: #FFC400 !important;
+    border-bottom: 2px solid #334155 !important;
+}
+html[data-theme="dark"] .edit-faculty-modal .table td,
+:root:not([data-theme="light"]) .edit-faculty-modal .table td {
+    border-color: #334155 !important;
+}
+</style>
 {% endblock %}

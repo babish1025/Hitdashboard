@@ -9,7 +9,7 @@ from werkzeug.security import generate_password_hash
 
 class TestAuthAndRBAC(unittest.TestCase):
     def setUp(self):
-        self.app = create_app()
+        self.app = create_app({'TESTING': True})
         self.app.config['TESTING'] = True
         self.app.config['SECRET_KEY'] = 'test-secret'
         self.client = self.app.test_client()

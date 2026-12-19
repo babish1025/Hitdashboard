@@ -10,8 +10,11 @@
             <p class="text-white-50 mb-0">Hindusthan Institute of Technology — Central Academic Management</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a href="{{ url_for('admin.import_students') }}" class="btn btn-gold"><i class="bi bi-file-earmark-excel me-1"></i> Import CSV/Excel</a>
             <a href="{{ url_for('admin.students') }}" class="btn btn-outline-warning"><i class="bi bi-person-plus me-1"></i> Manage Students</a>
+            <a href="{{ url_for('admin.faculty') }}" class="btn btn-outline-primary"><i class="bi bi-person-workspace me-1"></i> Create Faculty</a>
+            <a href="{{ url_for('admin.hods') }}" class="btn btn-outline-success"><i class="bi bi-star me-1"></i> Assign HOD</a>
+            <a href="{{ url_for('admin.users') }}" class="btn btn-outline-light"><i class="bi bi-shield-lock me-1"></i> User Accounts</a>
+            <a href="{{ url_for('admin.import_students') }}" class="btn btn-outline-info"><i class="bi bi-file-earmark-arrow-up me-1"></i> Bulk Import Students</a>
             <a href="{{ url_for('admin.gps') }}" class="btn btn-outline-info"><i class="bi bi-geo-alt-fill me-1"></i> College GPS</a>
         </div>
     </div>
@@ -95,6 +98,12 @@
     </div>
 </div>
 
+{% if live_att_stats %}
+{% set live_widget_dept_id = '' %}
+{% set live_widget_manage_url = url_for('admin.attendance') %}
+{% include 'partials/live_attendance_widget.html' %}
+{% endif %}
+
 <div class="row g-4">
     <!-- Quick Management Hub: 6 System Control Portals -->
     <div class="col-12">
@@ -113,13 +122,13 @@
                     </a>
                 </div>
                 <div class="col-md-6 col-lg-4">
-                    <a href="{{ url_for('admin.faculty') }}" class="text-decoration-none d-block h-100" aria-label="Faculty Management: Add, View Profiles, Designations, Deactivate & Edit.">
+                    <a href="{{ url_for('admin.faculty') }}" class="text-decoration-none d-block h-100" aria-label="Faculty Management: Create faculty profiles and login accounts, view profiles, deactivate and edit.">
                         <div class="p-3 border border-secondary rounded bg-dark text-white hover-card h-100" role="button" tabindex="0">
                             <div class="d-flex align-items-center mb-2">
                                 <i class="bi bi-person-workspace text-primary fs-4 me-2"></i>
                                 <h6 class="fw-bold text-white mb-0">Faculty Management</h6>
                             </div>
-                            <small class="text-white-50 d-block">Add, View Profiles, Designations, Deactivate & Edit.</small>
+                            <small class="text-white-50 d-block">Create faculty profiles and login accounts; view, edit and deactivate staff.</small>
                         </div>
                     </a>
                 </div>
@@ -130,7 +139,29 @@
                                 <i class="bi bi-star-fill text-success fs-4 me-2"></i>
                                 <h6 class="fw-bold text-white mb-0">HOD Management</h6>
                             </div>
-                            <small class="text-white-50 d-block">Assign, Change, Revoke HODs and View Profiles.</small>
+                            <small class="text-white-50 d-block">Assign an existing faculty member as HOD, change or revoke HOD access.</small>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <a href="{{ url_for('admin.users') }}" class="text-decoration-none d-block h-100" aria-label="User Account Management: View and manage account access.">
+                        <div class="p-3 border border-secondary rounded bg-dark text-white hover-card h-100" role="button" tabindex="0">
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="bi bi-shield-lock-fill text-warning fs-4 me-2"></i>
+                                <h6 class="fw-bold text-white mb-0">User Account Management</h6>
+                            </div>
+                            <small class="text-white-50 d-block">Review accounts and activate or deactivate sign-in access.</small>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-md-6 col-lg-4">
+                    <a href="{{ url_for('admin.import_students') }}" class="text-decoration-none d-block h-100" aria-label="Bulk Student Import: Upload a CSV or Excel student sheet.">
+                        <div class="p-3 border border-secondary rounded bg-dark text-white hover-card h-100" role="button" tabindex="0">
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="bi bi-file-earmark-spreadsheet text-info fs-4 me-2"></i>
+                                <h6 class="fw-bold text-white mb-0">Bulk Student Import</h6>
+                            </div>
+                            <small class="text-white-50 d-block">Upload students from CSV or Excel using the sample template.</small>
                         </div>
                     </a>
                 </div>

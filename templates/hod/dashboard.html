@@ -10,8 +10,11 @@
             <p class="text-white-50 mb-0">{{ department.name }} — Department Overview & Analytics</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('hod.attendance') }}" class="btn btn-outline-success"><i class="bi bi-calendar-check-fill me-1"></i> Attendance Monitor</a>
             <a href="{{ url_for('hod.students') }}" class="btn btn-gold"><i class="bi bi-people-fill me-1"></i> Department Students</a>
             <a href="{{ url_for('hod.faculty') }}" class="btn btn-outline-warning"><i class="bi bi-person-workspace me-1"></i> Faculty</a>
+            <a href="{{ url_for('admin.import_students') }}" class="btn btn-outline-info"><i class="bi bi-file-earmark-arrow-up me-1"></i> Import Students</a>
+            <a href="{{ url_for('admin.student_import_history') }}" class="btn btn-outline-secondary"><i class="bi bi-clock-history me-1"></i> Import History</a>
             <a href="{{ url_for('hod.gps') }}" class="btn btn-outline-info"><i class="bi bi-geo-alt-fill me-1"></i> College GPS</a>
         </div>
     </div>
@@ -19,49 +22,73 @@
 
 <!-- Department KPI Metrics (Matching Screenshot 3 Style with Colored Top Borders) -->
 <div class="row g-3 mb-4">
+    <!-- 1. Total Students -->
     <div class="col-md-4 col-lg-2">
-        <div class="kpi-card kpi-border-yellow">
-            <div class="kpi-label">TOTAL STUDENTS</div>
-            <div class="kpi-value text-white">{{ total_students }}</div>
-            <div class="kpi-sub">Active in {{ department.code }}</div>
-        </div>
+        <a href="{{ url_for('hod.students') }}" class="text-decoration-none d-block h-100" aria-label="Total Students: {{ total_students }}. Click to view Department Students.">
+            <div class="kpi-card kpi-border-yellow kpi-clickable h-100" role="button" tabindex="0" title="Click to view Department Students">
+                <div class="kpi-label">TOTAL STUDENTS</div>
+                <div class="kpi-value text-white">{{ total_students }}</div>
+                <div class="kpi-sub">Active in {{ department.code }}</div>
+            </div>
+        </a>
     </div>
+    <!-- 2. Department Faculty -->
     <div class="col-md-4 col-lg-2">
-        <div class="kpi-card kpi-border-blue">
-            <div class="kpi-label">DEPT FACULTY</div>
-            <div class="kpi-value text-white">{{ total_faculty }}</div>
-            <div class="kpi-sub">Academic staff</div>
-        </div>
+        <a href="{{ url_for('hod.faculty') }}" class="text-decoration-none d-block h-100" aria-label="Department Faculty: {{ total_faculty }}. Click to view Department Faculty.">
+            <div class="kpi-card kpi-border-blue kpi-clickable h-100" role="button" tabindex="0" title="Click to view Department Faculty">
+                <div class="kpi-label">DEPT FACULTY</div>
+                <div class="kpi-value text-white">{{ total_faculty }}</div>
+                <div class="kpi-sub">Academic staff</div>
+            </div>
+        </a>
     </div>
+    <!-- 3. Average Attendance -->
     <div class="col-md-4 col-lg-2">
-        <div class="kpi-card kpi-border-blue">
-            <div class="kpi-label">AVG ATTENDANCE</div>
-            <div class="kpi-value text-info">{{ avg_attendance }}%</div>
-            <div class="kpi-sub">HIT target: 75%</div>
-        </div>
+        <a href="{{ url_for('hod.students') }}" class="text-decoration-none d-block h-100" aria-label="Average Attendance: {{ '%.1f'|format(avg_attendance) }}%. Click to view Department Students.">
+            <div class="kpi-card kpi-border-blue kpi-clickable h-100" role="button" tabindex="0" title="Click to view Department Students">
+                <div class="kpi-label">AVG ATTENDANCE</div>
+                <div class="kpi-value text-info">{{ "%.1f"|format(avg_attendance) }}%</div>
+                <div class="kpi-sub">HIT target: 75%</div>
+            </div>
+        </a>
     </div>
+    <!-- 4. Average CGPA -->
     <div class="col-md-4 col-lg-2">
-        <div class="kpi-card kpi-border-green">
-            <div class="kpi-label">AVG CGPA</div>
-            <div class="kpi-value text-success">{{ "%.2f"|format(avg_cgpa) }}</div>
-            <div class="kpi-sub">Scale of 10.0</div>
-        </div>
+        <a href="{{ url_for('hod.students', sort_by='cgpa_desc') }}" class="text-decoration-none d-block h-100" aria-label="Average CGPA: {{ '%.2f'|format(avg_cgpa) }}. Click to view Students sorted by CGPA.">
+            <div class="kpi-card kpi-border-green kpi-clickable h-100" role="button" tabindex="0" title="Click to view Students sorted by CGPA">
+                <div class="kpi-label">AVG CGPA</div>
+                <div class="kpi-value text-success">{{ "%.2f"|format(avg_cgpa) }}</div>
+                <div class="kpi-sub">Scale of 10.0</div>
+            </div>
+        </a>
     </div>
+    <!-- 5. Low Attendance -->
     <div class="col-md-4 col-lg-2">
-        <div class="kpi-card kpi-border-red">
-            <div class="kpi-label">LOW ATTENDANCE</div>
-            <div class="kpi-value text-danger">{{ low_att_count }}</div>
-            <div class="kpi-sub">Under 75% target</div>
-        </div>
+        <a href="{{ url_for('hod.students', filter_type='low_attn') }}" class="text-decoration-none d-block h-100" aria-label="Low Attendance: {{ low_att_count }}. Click to filter students with attendance below 75 percent.">
+            <div class="kpi-card kpi-border-red kpi-clickable h-100" role="button" tabindex="0" title="Click to view students with attendance below 75%">
+                <div class="kpi-label">LOW ATTENDANCE</div>
+                <div class="kpi-value text-danger">{{ low_att_count }}</div>
+                <div class="kpi-sub">Under 75% target</div>
+            </div>
+        </a>
     </div>
+    <!-- 6. High CGPA -->
     <div class="col-md-4 col-lg-2">
-        <div class="kpi-card kpi-border-green">
-            <div class="kpi-label">HIGH CGPA (&ge;8.5)</div>
-            <div class="kpi-value text-success">{{ high_cgpa_count }}</div>
-            <div class="kpi-sub">Distinction pace</div>
-        </div>
+        <a href="{{ url_for('hod.students', filter_type='high_cgpa') }}" class="text-decoration-none d-block h-100" aria-label="High CGPA: {{ high_cgpa_count }}. Click to filter students with CGPA 8.5 or higher.">
+            <div class="kpi-card kpi-border-green kpi-clickable h-100" role="button" tabindex="0" title="Click to view distinction pace students (CGPA &ge; 8.5)">
+                <div class="kpi-label">HIGH CGPA (&ge;8.5)</div>
+                <div class="kpi-value text-success">{{ high_cgpa_count }}</div>
+                <div class="kpi-sub">Distinction pace</div>
+            </div>
+        </a>
     </div>
 </div>
+
+{% if live_att_stats %}
+{% set live_widget_dept_id = department.id %}
+{% set live_widget_manage_url = url_for('hod.attendance') %}
+{% include 'partials/live_attendance_widget.html' %}
+{% endif %}
 
 <div class="row g-4">
     <!-- Student Leave Requests -->

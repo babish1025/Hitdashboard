@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Student Import History | HIT{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div><h3 class="fw-bold text-warning mb-1"><i class="bi bi-clock-history me-2"></i>Student Import History</h3><p class="text-white-50 mb-0">Imports recorded by the {{ import_role or 'staff' }} role scope.</p></div>
+  <a class="btn btn-outline-warning" href="{{ url_for('admin.import_students') }}"><i class="bi bi-arrow-left me-1"></i>Return to Import</a>
+</div>
+<div class="glass-card p-3 p-md-4">
+  <div class="table-responsive">
+    <table class="table table-custom align-middle mb-0">
+      <thead><tr><th>ID</th><th>Filename</th><th>Date &amp; Time</th><th>Performed By</th><th>Role</th><th>Total</th><th>Imported</th><th>Updated</th><th>Duplicates</th><th>Invalid</th><th>Failed</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for row in import_history or [] %}
+        <tr>
+          <td class="text-white-50">#{{ row.id }}</td>
+          <td class="text-info">{{ row.filename or '—' }}</td>
+          <td>{{ row.created_at.strftime('%d %b %Y, %H:%M') if row.created_at else '—' }}</td>
+          <td>{{ row.performed_by }}</td>
+          <td>{{ row.role }}</td>
+          <td>{{ row.total_rows }}</td>
+          <td class="text-success fw-semibold">{{ row.imported_count }}</td>
+          <td>{{ row.updated_count }}</td>
+          <td class="text-warning">{{ row.skipped_duplicates }}</td>
+          <td class="text-danger">{{ row.invalid_count or 0 }}</td>
+          <td class="text-danger">{{ row.failed_count }}</td>
+          <td>
+            {% set st = row.status or 'Completed' %}
+            <span class="badge {% if st == 'Completed' %}bg-success{% elif st == 'Failed' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ st }}</span>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="12" class="text-center text-white-50 py-4">No import history is available in your authorized scope.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

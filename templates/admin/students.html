@@ -3,19 +3,20 @@
 {% block title %}Student Management - HIT Smart Academic Dashboard{% endblock %}
 
 {% block content %}
+<div class="student-management-page">
 <div class="row mb-3">
     <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
-            <h3 class="fw-bold text-white mb-1"><i class="bi bi-mortarboard-fill text-warning me-2"></i> Student Management System</h3>
+            <h3 class="fw-bold text-white mb-1"><i class="bi bi-mortarboard-fill text-warning me-2 page-title-icon"></i> Student Management System</h3>
             <p class="text-white-50 mb-0">Database Status: <span class="text-success fw-bold">Connected - {{ total_count }} students</span></p>
         </div>
         <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('admin.import_students') }}" class="btn btn-outline-info">
+                <i class="bi bi-file-earmark-arrow-up me-1"></i> Bulk Import CSV / Excel
+            </a>
             <button class="btn btn-gold" data-bs-toggle="modal" data-bs-target="#addStudentModal">
                 <i class="bi bi-person-plus-fill me-1"></i> Add Student
             </button>
-            <a href="{{ url_for('admin.import_students') }}" class="btn btn-outline-warning">
-                <i class="bi bi-file-earmark-arrow-up me-1"></i> Import CSV/Excel
-            </a>
             <a href="{{ url_for('admin.export_students', dept_id=sel_dept, filter_type=filter_type, search=search_query) }}" class="btn btn-outline-info">
                 <i class="bi bi-download me-1"></i> Export CSV
             </a>
@@ -110,13 +111,29 @@
     </form>
 </div>
 
+<!-- Bulk Select & Delete Toolbar -->
+<form method="POST" action="{{ url_for('admin.bulk_delete_students') }}" id="bulkDeleteForm" class="d-flex align-items-center justify-content-between mb-3 px-2" onsubmit="return confirmBulkDelete();">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="student_ids_csv" id="bulkStudentIdsCsv" value="">
+    <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="selectAllStudents" onchange="toggleSelectAllStudents(this)">
+        <label class="form-check-label text-white-50 small" for="selectAllStudents">Select All Visible Students (<span id="selectedStudentCount">0</span> selected)</label>
+    </div>
+    <button type="submit" class="btn btn-sm btn-outline-danger" id="bulkDeleteBtn" disabled>
+        <i class="bi bi-trash me-1"></i> Delete Selected
+    </button>
+</form>
+
 <!-- Student Cards Grid (Matching Reference Screenshot 3) -->
 <div class="row g-3">
     {% for item in students_data %}
     {% set st = item.student %}
     {% set att = item.attendance %}
-    <div class="col-md-6 col-lg-4">
-        <div class="entity-card d-flex flex-column justify-content-between">
+    <div class="col-12 col-md-6 col-lg-4">
+        <div class="entity-card d-flex flex-column justify-content-between h-100 position-relative">
+            <div class="form-check position-absolute" style="top: 10px; right: 12px; z-index: 2;">
+                <input class="form-check-input student-select-cb" type="checkbox" value="{{ st.id }}" onchange="updateBulkDeleteState()" title="Select {{ st.name }}">
+            </div>
             <div>
                 <div class="d-flex align-items-center mb-3">
                     {% if st.photo_path %}
@@ -129,8 +146,8 @@
                     <div class="flex-grow-1 overflow-hidden">
                         <h6 class="fw-bold text-white mb-0 text-truncate">{{ st.name }}</h6>
                         <small class="text-white-50 d-block">{{ st.register_no }}</small>
-                        <span class="badge {% if st.student_type == 'Hosteller' %}badge-hosteller{% else %}badge-dayscholar{% endif %} mt-1">
-                            {{ st.student_type|upper }}
+                        <span class="badge {% if st.student_type == 'Hosteller' %}badge-hosteller{% elif st.student_type == 'Day Scholar' %}badge-dayscholar{% else %}bg-secondary{% endif %} mt-1">
+                            {{ st.student_type|upper if st.student_type else 'Not provided' }}
                         </span>
                     </div>
                 </div>
@@ -148,8 +165,8 @@
                     <div class="col-6">
                         <div class="p-2 rounded bg-dark border border-secondary">
                             <small class="text-white-50 d-block" style="font-size: 0.7rem;">CGPA</small>
-                            <span class="fw-bold {% if st.cgpa >= 8.5 %}text-success{% else %}text-warning{% endif %}" style="font-size: 1.15rem;">
-                                {{ "%.2f"|format(st.cgpa) }}
+                            <span class="fw-bold {% if st.cgpa and st.cgpa >= 8.5 %}text-success{% else %}text-warning{% endif %}" style="font-size: 1.15rem;">
+                                {{ "%.2f"|format(st.cgpa) if st.cgpa is not none else '—' }}
                             </span>
                         </div>
                     </div>
@@ -167,7 +184,7 @@
                 <button type="button" class="btn btn-sm btn-outline-info flex-grow-1 btn-view-student" data-student-id="{{ st.id }}" data-student-reg="{{ st.register_no }}" onclick="openStudentDetailsModal('{{ st.id }}')">
                     <i class="bi bi-eye me-1"></i> View
                 </button>
-                <button class="btn btn-sm btn-outline-warning flex-grow-1" data-bs-toggle="modal" data-bs-target="#editStudentModal{{ st.id }}">
+                <button type="button" class="btn btn-sm btn-outline-warning flex-grow-1" onclick="openMasterEditStudentModal('{{ st.id }}')">
                     <i class="bi bi-pencil me-1"></i> Edit
                 </button>
 
@@ -185,76 +202,10 @@
                         <button type="submit" class="btn btn-sm btn-outline-danger" title="Move to Trash"><i class="bi bi-trash"></i></button>
                     </form>
                 {% else %}
-                    <form method="POST" action="{{ url_for('admin.restore_student_by_id', student_id=st.id) }}">
-                        <button type="submit" class="btn btn-sm btn-outline-success" title="Restore"><i class="bi bi-arrow-counterclockwise"></i></button>
-                    </form>
-                    <form method="POST" action="{{ url_for('admin.delete_student_perm', student_id=st.id) }}" onsubmit="return confirm('PERMANENTLY delete student {{ st.name }} from database? This cannot be undone.');">
-                        <button type="submit" class="btn btn-sm btn-danger" title="Permanent Delete"><i class="bi bi-x-circle"></i></button>
+                    <form method="POST" action="{{ url_for('admin.restore_student', student_id=st.id) }}">
+                        <button type="submit" class="btn btn-sm btn-outline-success" title="Restore Student"><i class="bi bi-arrow-counterclockwise"></i></button>
                     </form>
                 {% endif %}
-            </div>
-        </div>
-    </div>
-
-    <!-- Edit Student Modal -->
-    <div class="modal fade" id="editStudentModal{{ st.id }}" tabindex="-1">
-        <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content bg-dark text-white border-warning">
-                <form method="POST" action="{{ url_for('admin.students') }}">
-                    <input type="hidden" name="action" value="edit">
-                    <input type="hidden" name="student_id" value="{{ st.id }}">
-                    <div class="modal-header border-warning">
-                        <h5 class="modal-title text-warning fw-bold"><i class="bi bi-pencil-square me-2"></i> Edit Student · {{ st.register_no }}</h5>
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                    </div>
-                    <div class="modal-body p-4">
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label text-warning small fw-bold">Student Name</label>
-                                <input type="text" name="name" class="form-control bg-secondary text-white border-0" value="{{ st.name }}" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label text-warning small fw-bold">Gender</label>
-                                <select name="gender" class="form-select bg-secondary text-white border-0">
-                                    <option value="Male" {% if st.gender == 'Male' %}selected{% endif %}>Male</option>
-                                    <option value="Female" {% if st.gender == 'Female' %}selected{% endif %}>Female</option>
-                                    <option value="Other" {% if st.gender == 'Other' %}selected{% endif %}>Other</option>
-                                </select>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label text-warning small fw-bold">Blood Group</label>
-                                <input type="text" name="blood_group" class="form-control bg-secondary text-white border-0" value="{{ st.blood_group }}">
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label text-warning small fw-bold">Student Type</label>
-                                <select name="student_type" class="form-select bg-secondary text-white border-0">
-                                    <option value="Day Scholar" {% if st.student_type == 'Day Scholar' %}selected{% endif %}>Day Scholar</option>
-                                    <option value="Hosteller" {% if st.student_type == 'Hosteller' %}selected{% endif %}>Hosteller</option>
-                                </select>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label text-warning small fw-bold">Department</label>
-                                <select name="department_id" class="form-select bg-secondary text-white border-0">
-                                    {% for d in departments %}
-                                        <option value="{{ d.id }}" {% if st.department_id == d.id %}selected{% endif %}>{{ d.code }} - {{ d.name }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label text-warning small fw-bold">Father's Name</label>
-                                <input type="text" name="father_name" class="form-control bg-secondary text-white border-0" value="{{ st.parents.father_name if st.parents else '' }}">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label text-warning small fw-bold">Father's Mobile / WhatsApp</label>
-                                <input type="text" name="whatsapp" class="form-control bg-secondary text-white border-0" value="{{ st.parents.father_whatsapp if st.parents else '' }}">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="modal-footer border-warning">
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-warning fw-bold">Save Changes</button>
-                    </div>
-                </form>
             </div>
         </div>
     </div>
@@ -290,97 +241,1040 @@
     {% endfor %}
 </div>
 
-<!-- Add Student Modal -->
-<div class="modal fade" id="addStudentModal" tabindex="-1">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content bg-dark text-white border-warning">
-            <form method="POST" action="{{ url_for('admin.students') }}">
-                <div class="modal-header border-warning">
-                    <h5 class="modal-title text-warning fw-bold"><i class="bi bi-person-plus-fill me-2"></i> Add New Student</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body p-4">
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <label class="form-label text-warning small fw-bold">Register Number *</label>
-                            <input type="text" name="register_no" class="form-control bg-secondary text-white border-0" placeholder="25CSE064" required>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label text-warning small fw-bold">Student Full Name *</label>
-                            <input type="text" name="name" class="form-control bg-secondary text-white border-0" placeholder="Student Name" required>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label text-warning small fw-bold">Department *</label>
-                            <select name="department_id" class="form-select bg-secondary text-white border-0" required>
-                                {% for d in departments %}
-                                    <option value="{{ d.id }}">{{ d.code }} - {{ d.name }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label text-warning small fw-bold">Year *</label>
-                            <select name="year_id" class="form-select bg-secondary text-white border-0" required>
-                                {% for y in years %}
-                                    <option value="{{ y.id }}">{{ y.year_name }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label text-warning small fw-bold">Section *</label>
-                            <select name="section_id" class="form-select bg-secondary text-white border-0" required>
-                                {% for s in sections %}
-                                    <option value="{{ s.id }}">Sec {{ s.section_name }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label text-warning small fw-bold">Gender</label>
-                            <select name="gender" class="form-select bg-secondary text-white border-0">
-                                <option value="Male">Male</option>
-                                <option value="Female">Female</option>
-                                <option value="Other">Other</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label text-warning small fw-bold">Student Type</label>
-                            <select name="student_type" class="form-select bg-secondary text-white border-0">
-                                <option value="Day Scholar">Day Scholar</option>
-                                <option value="Hosteller">Hosteller</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label text-warning small fw-bold">Quota</label>
-                            <select name="quota" class="form-select bg-secondary text-white border-0">
-                                <option value="Government">Government (GQ)</option>
-                                <option value="Management">Management (MQ)</option>
-                            </select>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label text-warning small fw-bold">WhatsApp / Mobile Number</label>
-                            <input type="text" name="whatsapp" class="form-control bg-secondary text-white border-0" placeholder="9876543210" required>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label text-warning small fw-bold">Father Name</label>
-                            <input type="text" name="father_name" class="form-control bg-secondary text-white border-0" placeholder="Father Name">
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label text-warning small fw-bold">District</label>
-                            <input type="text" name="comm_district" class="form-control bg-secondary text-white border-0" placeholder="Coimbatore" value="Coimbatore">
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label text-warning small fw-bold">State</label>
-                            <input type="text" name="comm_state" class="form-control bg-secondary text-white border-0" placeholder="Tamil Nadu" value="Tamil Nadu">
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer border-warning">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-gold">Create Student</button>
-                </div>
-            </form>
+<!-- =====================================================================
+     ADD NEW STUDENT MODAL — 6-Tab Stepped Wizard
+     ===================================================================== -->
+<style>
+/* Student Management Page Scoped Icon Sizing & Card Separation */
+.student-management-page .page-title-icon {
+    font-size: 28px !important;
+    vertical-align: -0.15em !important;
+}
+
+.student-management-page .entity-card {
+    height: 100%;
+    min-height: 240px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.student-management-page .entity-card .bi,
+.student-management-page .btn .bi,
+.student-management-page .filter-chip .bi,
+.student-management-page .search-input-wrapper .bi,
+.student-management-page .showing-counter .bi {
+    font-size: 1.05rem !important; /* ~16.8px */
+    vertical-align: -0.12em !important;
+}
+
+.student-management-page .avatar-initial-box {
+    font-size: 1.35rem !important;
+}
+
+/* Wizard step dots in header */
+.wizard-step-dot {
+    display:inline-flex;align-items:center;justify-content:center;
+    width:28px;height:28px;border-radius:50%;font-size:0.75rem;font-weight:700;
+    background:#2d2d4e;color:#adb5bd;border:2px solid #495057;cursor:default;
+    transition:all .25s;
+}
+.wizard-step-dot.active { background:#ffc107;color:#000;border-color:#ffc107; }
+.wizard-step-dot.done { background:#198754;color:#fff;border-color:#198754; }
+.wizard-step-dot + .wizard-step-dot::before {
+    content:'';display:inline-block;width:18px;height:2px;
+    background:#495057;margin:0 3px;vertical-align:middle;
+}
+/* Step label bar */
+.wz-label { font-size:0.72rem;color:#6c757d;padding:4px 8px;cursor:default; }
+.wz-label.active { color:#ffc107;font-weight:700; }
+/* Photo upload circle */
+#addPhotoCircle {
+    width:88px;height:88px;border-radius:50%;border:2px dashed #ffc107;
+    background:#1a1a2e;cursor:pointer;overflow:hidden;position:relative;
+    display:flex;align-items:center;justify-content:center;margin:0 auto 4px;
+    transition:border-color .2s;
+}
+#addPhotoCircle:hover { border-color:#fff; }
+#addPhotoCircle img { width:100%;height:100%;object-fit:cover;display:none; }
+#addPhotoInitials { font-size:1.6rem;font-weight:700;color:#ffc107;pointer-events:none; }
+#addPhotoOverlay {
+    position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.55);
+    font-size:0.6rem;color:#ffc107;text-align:center;padding:3px;letter-spacing:.5px;
+}
+/* Wizard content sections */
+.wz-section { display:none; }
+.wz-section.active { display:block; }
+/* Section sub-headings */
+.wz-sub-heading {
+    font-size:.85rem;font-weight:700;color:#ffc107;
+    border-bottom:1px solid rgba(255,193,7,.25);padding-bottom:6px;margin-bottom:14px;
+}
+/* Same-as checkbox row */
+.same-addr-row {
+    background:rgba(255,193,7,.07);border:1px solid rgba(255,193,7,.2);
+    border-radius:6px;padding:10px 14px;margin-bottom:12px;
+}
+/* Review card */
+.review-card {
+    background:#1a1a2e;border:1px solid rgba(255,193,7,.2);border-radius:8px;
+    padding:14px;font-size:.85rem;
+}
+.review-card dt { color:#ffc107;font-size:.75rem;font-weight:600;margin-bottom:2px; }
+.review-card dd { color:#fff;margin-bottom:8px; }
+</style>
+
+<div class="modal fade" id="addStudentModal" tabindex="-1" aria-labelledby="addStudentModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content bg-dark text-white border-warning">
+      <form method="POST" action="{{ url_for('admin.students') }}" enctype="multipart/form-data" id="addStudentForm" novalidate>
+
+        <!-- HEADER -->
+        <div class="modal-header border-warning py-3" style="background:rgba(255,193,7,.06)">
+          <div class="d-flex flex-column gap-1 flex-grow-1">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <h5 class="modal-title text-warning fw-bold mb-0" id="addStudentModalLabel">
+                <i class="bi bi-person-plus-fill me-1"></i>Add New Student
+              </h5>
+              <!-- Step dots -->
+              <div class="d-flex align-items-center ms-2" id="wzDots">
+                <span class="wizard-step-dot active" id="wdot1">1</span>
+                <span class="wizard-step-dot" id="wdot2">2</span>
+                <span class="wizard-step-dot" id="wdot3">3</span>
+                <span class="wizard-step-dot" id="wdot4">4</span>
+                <span class="wizard-step-dot" id="wdot5">5</span>
+                <span class="wizard-step-dot" id="wdot6">6</span>
+              </div>
+            </div>
+            <!-- Step labels -->
+            <div class="d-flex flex-wrap gap-0">
+              <span class="wz-label active" id="wlbl1">Basic Details</span>
+              <span class="wz-label" id="wlbl2">Personal</span>
+              <span class="wz-label" id="wlbl3">Contact &amp; Family</span>
+              <span class="wz-label" id="wlbl4">Address</span>
+              <span class="wz-label" id="wlbl5">Academic</span>
+              <span class="wz-label" id="wlbl6">Review &amp; Create</span>
+            </div>
+            <small class="text-white-50">The steps include Aadhaar, family contacts, communication and permanent addresses, admission and education details.</small>
+          </div>
+          <button type="button" class="btn-close btn-close-white ms-2" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
+
+        <!-- BODY -->
+        <div class="modal-body p-4">
+
+          <!-- ══════════════════════════════════════════
+               STEP 1 — BASIC DETAILS
+          ══════════════════════════════════════════ -->
+          <div class="wz-section active" id="wzS1">
+            <!-- Photo Upload -->
+            <div class="text-center mb-4">
+              <div id="addPhotoCircle" onclick="document.getElementById('addPhotoInput').click()" title="Click to upload photo">
+                <img id="addPhotoPreview" src="" alt="Preview">
+                <span id="addPhotoInitials">📷</span>
+                <div id="addPhotoOverlay">CLICK TO UPLOAD</div>
+              </div>
+              <input type="file" id="addPhotoInput" name="photo" accept=".jpg,.jpeg,.png,.webp" class="d-none">
+              <div class="text-white-50 small mt-1">JPG / PNG / WEBP &bull; Max 5 MB</div>
+              <div id="addPhotoErr" class="text-danger small d-none"></div>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label text-warning small fw-bold">Register Number <span class="text-danger">*</span></label>
+                <input type="text" name="register_no" id="wf_reg" class="form-control bg-secondary text-white border-0" placeholder="e.g. 25CSE064" required autocomplete="off" oninput="this.value=this.value.toUpperCase()">
+                <div class="invalid-feedback">Register number is required.</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-warning small fw-bold">Roll Number</label>
+                <input type="text" name="roll_no" class="form-control bg-secondary text-white border-0" maxlength="50">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label text-warning small fw-bold">Student Full Name <span class="text-danger">*</span></label>
+                <input type="text" name="name" id="wf_name" class="form-control bg-secondary text-white border-0" placeholder="Full legal name" required>
+                <div class="invalid-feedback">Student name is required.</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Department <span class="text-danger">*</span></label>
+                <select name="department_id" id="wf_dept" class="form-select bg-secondary text-white border-0" required>
+                  <option value="">— Select —</option>
+                  {% for d in departments %}
+                  <option value="{{ d.id }}">{{ d.code }} — {{ d.name }}</option>
+                  {% endfor %}
+                </select>
+                <div class="invalid-feedback">Department is required.</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Degree / Programme <span class="text-danger">*</span></label>
+                <select name="degree" id="wf_degree" class="form-select bg-secondary text-white border-0" required>
+                  <option value="">— Select degree —</option>
+                  <option value="B.E.">B.E.</option>
+                  <option value="B.Tech">B.Tech</option>
+                  <option value="M.E.">M.E.</option>
+                  <option value="M.Tech">M.Tech</option>
+                  <option value="MBA">MBA</option>
+                  <option value="MCA">MCA</option>
+                  <option value="Diploma">Diploma</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Batch (Admission Year) <span class="text-danger">*</span></label>
+                <input type="number" name="admission_year" id="wf_adm_yr" class="form-control bg-secondary text-white border-0" placeholder="2025" min="2000" max="2099" required>
+                <div class="invalid-feedback">Admission year is required.</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Academic Year <span class="text-danger">*</span></label>
+                <input type="text" name="academic_year_label" id="wf_ac_yr" class="form-control bg-secondary text-white border-0" placeholder="2025-2026" required>
+                <div class="invalid-feedback">Academic year is required (e.g. 2025-2026).</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Current Year <span class="text-danger">*</span></label>
+                <select name="year_id" id="wf_year" class="form-select bg-secondary text-white border-0" required>
+                  <option value="">— Select —</option>
+                  {% for y in years %}
+                  <option value="{{ y.id }}">{{ y.year_name }}</option>
+                  {% endfor %}
+                </select>
+                <div class="invalid-feedback">Current year is required.</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Current Semester <span class="text-danger">*</span></label>
+                <select name="semester" id="wf_sem" class="form-select bg-secondary text-white border-0" required>
+                  <option value="">— Select —</option>
+                  <option value="1">Semester 1</option>
+                  <option value="2">Semester 2</option>
+                  <option value="3">Semester 3</option>
+                  <option value="4">Semester 4</option>
+                  <option value="5">Semester 5</option>
+                  <option value="6">Semester 6</option>
+                  <option value="7">Semester 7</option>
+                  <option value="8">Semester 8</option>
+                </select>
+                <div class="invalid-feedback">Semester is required.</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Section <span class="text-danger">*</span></label>
+                <select name="section_id" id="wf_sec" class="form-select bg-secondary text-white border-0" required>
+                  <option value="">— Select —</option>
+                  {% for s in sections %}
+                  <option value="{{ s.id }}">Section {{ s.section_name }}</option>
+                  {% endfor %}
+                </select>
+                <div class="invalid-feedback">Section is required.</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Student Type / Residence <span class="text-danger">*</span></label>
+                <select name="student_type" id="wf_stype" class="form-select bg-secondary text-white border-0" required onchange="wzToggleHostel()">
+                  <option value="">— Select residence —</option>
+                  <option value="Day Scholar">Day Scholar</option>
+                  <option value="Hosteller">Hosteller</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Enrollment Status <span class="text-danger">*</span></label>
+                <select name="enrollment_status" id="wf_enroll" class="form-select bg-secondary text-white border-0" required>
+                  <option value="Active" selected>Active</option>
+                  <option value="Graduated">Graduated</option>
+                  <option value="Discontinued">Discontinued</option>
+                  <option value="Transferred">Transferred</option>
+                </select>
+              </div>
+            </div>
+          </div><!-- /wzS1 -->
+
+          <!-- ══════════════════════════════════════════
+               STEP 2 — PERSONAL DETAILS
+          ══════════════════════════════════════════ -->
+          <div class="wz-section" id="wzS2">
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Date of Birth <span class="text-danger">*</span></label>
+                <input type="date" name="dob" id="wf_dob" class="form-control bg-secondary text-white border-0" required>
+                <div class="invalid-feedback">Date of birth is required.</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Gender <span class="text-danger">*</span></label>
+                <select name="gender" id="wf_gender" class="form-select bg-secondary text-white border-0" required>
+                  <option value="">— Select —</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+                <div class="invalid-feedback">Gender is required.</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Blood Group</label>
+                <select name="blood_group" class="form-select bg-secondary text-white border-0">
+                  <option value="">— Not Known —</option>
+                  <option value="A+">A+</option><option value="A-">A-</option>
+                  <option value="B+">B+</option><option value="B-">B-</option>
+                  <option value="AB+">AB+</option><option value="AB-">AB-</option>
+                  <option value="O+">O+</option><option value="O-">O-</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Community</label>
+                <select name="community" class="form-select bg-secondary text-white border-0">
+                  <option value="">— Select —</option>
+                  <option value="OC">OC (Open Category)</option>
+                  <option value="BC">BC (Backward Class)</option>
+                  <option value="BCM">BCM (BC Muslim)</option>
+                  <option value="MBC">MBC (Most Backward Class)</option>
+                  <option value="SC">SC (Scheduled Caste)</option>
+                  <option value="ST">ST (Scheduled Tribe)</option>
+                  <option value="SCA">SCA</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Caste</label>
+                <input type="text" name="caste" class="form-control bg-secondary text-white border-0" maxlength="80">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Cut-off Mark / Percentage</label>
+                <input type="number" name="cut_off_mark" class="form-control bg-secondary text-white border-0" min="0" max="100" step="0.01">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Admission Quota</label>
+                <select name="quota" class="form-select bg-secondary text-white border-0">
+                  <option value="">— Not specified —</option>
+                  <option value="Government">Government Quota (GQ)</option>
+                  <option value="Management">Management Quota (MQ)</option>
+                  <option value="NRI">NRI Quota</option>
+                  <option value="Sports">Sports Quota</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Aadhaar Card Number</label>
+                <input type="text" name="aadhaar_no" id="wf_aadhaar" class="form-control bg-secondary text-white border-0" placeholder="12 digits only" maxlength="12" inputmode="numeric" autocomplete="off" oninput="this.value=this.value.replace(/\D/g,'')">
+                <div class="invalid-feedback" id="aadhaarFeedback">Aadhaar must be exactly 12 digits.</div>
+                <div class="form-text text-white-50" style="font-size:.7rem">Displayed masked in student view</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">PAN Number</label>
+                <input type="text" name="pan_no" class="form-control bg-secondary text-white border-0" placeholder="ABCDE1234F" maxlength="10" oninput="this.value=this.value.toUpperCase()">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Native Place</label>
+                <input type="text" name="native_place" id="wf_native" class="form-control bg-secondary text-white border-0" placeholder="e.g. Erode">
+              </div>
+              <!-- Hosteller-only fields -->
+              <div class="col-md-4 wz-hostel-field d-none" id="wf_hostelWrap">
+                <label class="form-label text-warning small fw-bold">Hostel / Block</label>
+                <input type="text" name="hostel_name" id="wf_hostel" class="form-control bg-secondary text-white border-0" placeholder="e.g. Kaveri Block B">
+              </div>
+              <div class="col-md-4 wz-hostel-field d-none" id="wf_roomWrap">
+                <label class="form-label text-warning small fw-bold">Room Number</label>
+                <input type="text" name="room_no" id="wf_room" class="form-control bg-secondary text-white border-0" placeholder="e.g. 304">
+              </div>
+              <div class="col-md-4 wz-hostel-field d-none"><label class="form-label text-warning small fw-bold">Hostel Block</label><input type="text" name="hostel_block" class="form-control bg-secondary text-white border-0" maxlength="80"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Stay With</label><input type="text" name="stay_with" class="form-control bg-secondary text-white border-0" maxlength="120"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Mode of Transport</label><input type="text" name="mode_of_transport" class="form-control bg-secondary text-white border-0" maxlength="100"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Boarding Point</label><input type="text" name="boarding_point" class="form-control bg-secondary text-white border-0" maxlength="150"></div>
+              <div class="col-12"><label class="form-label text-warning small fw-bold">Residential Address</label><textarea name="residential_address" class="form-control bg-secondary text-white border-0" rows="2" maxlength="1000"></textarea></div>
+            </div>
+          </div><!-- /wzS2 -->
+
+          <!-- ══════════════════════════════════════════
+               STEP 3 — CONTACT & FAMILY
+          ══════════════════════════════════════════ -->
+          <div class="wz-section" id="wzS3">
+            <p class="wz-sub-heading"><i class="bi bi-person-lines-fill me-2"></i>Student Contact</p>
+            <div class="row g-3 mb-4">
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Student Phone <span class="text-danger">*</span></label>
+                <input type="tel" name="mobile" id="wf_mobile" class="form-control bg-secondary text-white border-0" placeholder="10-digit mobile" maxlength="10" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'');wzSyncWA()" required>
+                <div class="invalid-feedback">Valid 10-digit mobile number required.</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">WhatsApp Number</label>
+                <input type="tel" name="whatsapp" id="wf_wa" class="form-control bg-secondary text-white border-0" placeholder="10-digit" maxlength="10" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'')">
+                <div class="form-check mt-1">
+                  <input class="form-check-input" type="checkbox" id="wzSamePhone" onchange="wzSamePhone(this)">
+                  <label class="form-check-label text-white-50 small" for="wzSamePhone">Same as student phone</label>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Official College Email</label>
+                <input type="email" name="email" id="wf_email" class="form-control bg-secondary text-white border-0" placeholder="regNo@hit.edu.in">
+                <div class="invalid-feedback">Enter a valid email address.</div>
+              </div>
+            </div>
+
+            <p class="wz-sub-heading"><i class="bi bi-people-fill me-2"></i>Father Details</p>
+            <div class="row g-3 mb-4">
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Father Name</label>
+                <input type="text" name="father_name" class="form-control bg-secondary text-white border-0" placeholder="Full Name">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Father Occupation</label>
+                <input type="text" name="father_occupation" class="form-control bg-secondary text-white border-0" placeholder="e.g. Business">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Father Mobile</label>
+                <input type="tel" name="father_mobile" id="wf_f_mob" class="form-control bg-secondary text-white border-0" placeholder="10-digit mobile" maxlength="10" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'')">
+                <div class="invalid-feedback">Enter a valid 10-digit mobile number.</div>
+              </div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Father Qualification</label><input name="father_qualification" class="form-control bg-secondary text-white border-0" maxlength="150"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Father Organization</label><input name="father_organization" class="form-control bg-secondary text-white border-0" maxlength="180"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Father Annual Income</label><input name="father_annual_income" type="number" min="0" step="0.01" class="form-control bg-secondary text-white border-0"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Father WhatsApp</label><input name="father_whatsapp" class="form-control bg-secondary text-white border-0" maxlength="20"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Father Email</label><input name="father_email" type="email" class="form-control bg-secondary text-white border-0" maxlength="150"></div>
+            </div>
+
+            <p class="wz-sub-heading"><i class="bi bi-people-fill me-2"></i>Mother Details</p>
+            <div class="row g-3 mb-4">
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Mother Name</label>
+                <input type="text" name="mother_name" class="form-control bg-secondary text-white border-0" placeholder="Full Name">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Mother Occupation</label>
+                <input type="text" name="mother_occupation" class="form-control bg-secondary text-white border-0" placeholder="e.g. Home Maker">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Mother Mobile</label>
+                <input type="tel" name="mother_mobile" id="wf_m_mob" class="form-control bg-secondary text-white border-0" placeholder="10-digit mobile" maxlength="10" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'')">
+                <div class="invalid-feedback">Enter a valid 10-digit mobile number.</div>
+              </div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Mother Qualification</label><input name="mother_qualification" class="form-control bg-secondary text-white border-0" maxlength="150"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Mother Organization</label><input name="mother_organization" class="form-control bg-secondary text-white border-0" maxlength="180"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Mother Annual Income</label><input name="mother_annual_income" type="number" min="0" step="0.01" class="form-control bg-secondary text-white border-0"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Mother WhatsApp</label><input name="mother_whatsapp" class="form-control bg-secondary text-white border-0" maxlength="20"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Mother Email</label><input name="mother_email" type="email" class="form-control bg-secondary text-white border-0" maxlength="150"></div>
+            </div>
+
+            <p class="wz-sub-heading"><i class="bi bi-person-badge-fill me-2"></i>Guardian Details <span class="fw-normal text-white-50">(Optional)</span></p>
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Guardian Name</label>
+                <input type="text" name="guardian_name" class="form-control bg-secondary text-white border-0" placeholder="Guardian Name">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Relationship</label>
+                <input type="text" name="guardian_relation" class="form-control bg-secondary text-white border-0" placeholder="e.g. Uncle, Grandparent">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Guardian Mobile</label>
+                <input type="tel" name="guardian_mobile" id="wf_g_mob" class="form-control bg-secondary text-white border-0" placeholder="10-digit mobile" maxlength="10" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'')">
+                <div class="invalid-feedback">Enter a valid 10-digit mobile number.</div>
+              </div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Guardian Qualification</label><input name="guardian_qualification" class="form-control bg-secondary text-white border-0" maxlength="150"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Guardian Occupation</label><input name="guardian_occupation" class="form-control bg-secondary text-white border-0" maxlength="100"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Guardian Organization</label><input name="guardian_organization" class="form-control bg-secondary text-white border-0" maxlength="180"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Guardian Annual Income</label><input name="guardian_annual_income" type="number" min="0" step="0.01" class="form-control bg-secondary text-white border-0"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Guardian Email</label><input name="guardian_email" type="email" class="form-control bg-secondary text-white border-0" maxlength="150"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Primary Guardian</label><select name="primary_guardian" class="form-select bg-secondary text-white border-0"><option value="">Not selected</option><option value="father">Father</option><option value="mother">Mother</option><option value="guardian">Guardian</option></select></div>
+            </div>
+          </div><!-- /wzS3 -->
+
+          <!-- ══════════════════════════════════════════
+               STEP 4 — ADDRESS
+          ══════════════════════════════════════════ -->
+          <div class="wz-section" id="wzS4">
+            <p class="wz-sub-heading"><i class="bi bi-geo-alt-fill me-2"></i>Communication Address</p>
+            <div class="row g-3 mb-3">
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Door No / House No</label>
+                <input type="text" name="comm_door" id="ca_door" class="form-control bg-secondary text-white border-0" placeholder="e.g. 12/A">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Street</label>
+                <input type="text" name="comm_street" id="ca_street" class="form-control bg-secondary text-white border-0" placeholder="Street name">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Area / Locality</label>
+                <input type="text" name="comm_area" id="ca_area" class="form-control bg-secondary text-white border-0" placeholder="Area or locality">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Village</label>
+                <input type="text" name="comm_village" id="ca_village" class="form-control bg-secondary text-white border-0" placeholder="Village (if applicable)">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">City / Town</label>
+                <input type="text" name="comm_city" id="ca_city" class="form-control bg-secondary text-white border-0" placeholder="City or Town">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Taluk</label>
+                <input type="text" name="comm_taluk" id="ca_taluk" class="form-control bg-secondary text-white border-0" placeholder="Taluk">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">District <span class="text-danger">*</span></label>
+                <input type="text" name="comm_district" id="ca_district" class="form-control bg-secondary text-white border-0" placeholder="District" required>
+                <div class="invalid-feedback">District is required.</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">State <span class="text-danger">*</span></label>
+                <input type="text" name="comm_state" id="ca_state" class="form-control bg-secondary text-white border-0" placeholder="State" required>
+                <div class="invalid-feedback">State is required.</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">PIN Code <span class="text-danger">*</span></label>
+                <input type="text" name="comm_pincode" id="ca_pincode" class="form-control bg-secondary text-white border-0" placeholder="6-digit PIN" maxlength="6" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'');wzSyncPerm()" required>
+                <div class="invalid-feedback">Valid 6-digit PIN code required.</div>
+              </div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Post Office</label><input type="text" name="comm_post_office" class="form-control bg-secondary text-white border-0" maxlength="120"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Country</label><input type="text" name="comm_country" class="form-control bg-secondary text-white border-0" maxlength="80"></div>
+            </div>
+
+            <div class="same-addr-row">
+              <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" id="wzSameAddr" name="same_as_comm" onchange="wzSyncPerm()">
+                <label class="form-check-label text-white fw-bold" for="wzSameAddr">
+                  <i class="bi bi-arrow-repeat text-warning me-1"></i>Permanent address is the same as communication address
+                </label>
+              </div>
+            </div>
+
+            <p class="wz-sub-heading"><i class="bi bi-house-fill me-2"></i>Permanent Address</p>
+            <div class="row g-3" id="permAddrBlock">
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Door No / House No</label>
+                <input type="text" name="perm_door" id="pa_door" class="form-control bg-secondary text-white border-0" placeholder="e.g. 12/A">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Street</label>
+                <input type="text" name="perm_street" id="pa_street" class="form-control bg-secondary text-white border-0" placeholder="Street name">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Area / Locality</label>
+                <input type="text" name="perm_area" id="pa_area" class="form-control bg-secondary text-white border-0" placeholder="Area or locality">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Village</label>
+                <input type="text" name="perm_village" id="pa_village" class="form-control bg-secondary text-white border-0" placeholder="Village (if applicable)">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">City / Town</label>
+                <input type="text" name="perm_city" id="pa_city" class="form-control bg-secondary text-white border-0" placeholder="City or Town">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Taluk</label>
+                <input type="text" name="perm_taluk" id="pa_taluk" class="form-control bg-secondary text-white border-0" placeholder="Taluk">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">District</label>
+                <input type="text" name="perm_district" id="pa_district" class="form-control bg-secondary text-white border-0" placeholder="District">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">State</label>
+                <input type="text" name="perm_state" id="pa_state" class="form-control bg-secondary text-white border-0" placeholder="State">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">PIN Code</label>
+                <input type="text" name="perm_pincode" id="pa_pincode" class="form-control bg-secondary text-white border-0" placeholder="6-digit PIN" maxlength="6" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'')">
+                <div class="invalid-feedback">Valid 6-digit PIN code required.</div>
+              </div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Post Office</label><input type="text" name="perm_post_office" id="pa_post_office" class="form-control bg-secondary text-white border-0" maxlength="120"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Country</label><input type="text" name="perm_country" id="pa_country" class="form-control bg-secondary text-white border-0" maxlength="80"></div>
+            </div>
+          </div><!-- /wzS4 -->
+
+          <!-- ══════════════════════════════════════════
+               STEP 5 — ACADEMIC & ADMISSION DETAILS
+          ══════════════════════════════════════════ -->
+          <div class="wz-section" id="wzS5">
+            <div class="row g-3 mb-4">
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Admission Number</label>
+                <input type="text" name="admission_no" class="form-control bg-secondary text-white border-0" placeholder="e.g. ADM-2025-001">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Date of Joining College</label>
+                <input type="date" name="admission_date" class="form-control bg-secondary text-white border-0">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">Admission Category</label>
+                <select name="admission_category" class="form-select bg-secondary text-white border-0">
+                  <option value="">— Not specified —</option>
+                  <option value="Regular">Regular</option>
+                  <option value="Lateral Entry">Lateral Entry</option>
+                  <option value="Transfer">Transfer</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">College ID Card Number</label>
+                <input type="text" name="college_id_card" class="form-control bg-secondary text-white border-0" placeholder="e.g. HIT-ID-25CSE064">
+              </div>
+            </div>
+
+            <p class="wz-sub-heading"><i class="bi bi-journal-text me-2"></i>10th Standard</p>
+            <div class="row g-3 mb-4">
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">School Name</label>
+                <input type="text" name="sch_10" class="form-control bg-secondary text-white border-0" placeholder="School Name">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label text-warning small fw-bold">Board</label>
+                <select name="board_10" class="form-select bg-secondary text-white border-0">
+                  <option value="">— Select —</option>
+                  <option value="State Board">State Board</option>
+                  <option value="CBSE">CBSE</option>
+                  <option value="ICSE">ICSE</option>
+                  <option value="Matriculation">Matriculation</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label text-warning small fw-bold">Year</label>
+                <input type="number" name="year_10" class="form-control bg-secondary text-white border-0" placeholder="2021" min="2000" max="2099">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label text-warning small fw-bold">Marks / 500</label>
+                <input type="number" name="marks_10" class="form-control bg-secondary text-white border-0" placeholder="450.0" min="0" max="500" step="0.01">
+              </div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Subject / Group</label><input type="text" name="group_10" class="form-control bg-secondary text-white border-0" maxlength="150"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Medium of Study</label><input type="text" name="medium_10" class="form-control bg-secondary text-white border-0" maxlength="80"></div>
+            </div>
+
+            <p class="wz-sub-heading"><i class="bi bi-journal-text me-2"></i>12th Standard / HSC</p>
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label text-warning small fw-bold">School / College Name</label>
+                <input type="text" name="sch_12" class="form-control bg-secondary text-white border-0" placeholder="School / Jr. College Name">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label text-warning small fw-bold">Board</label>
+                <select name="board_12" class="form-select bg-secondary text-white border-0">
+                  <option value="">— Select —</option>
+                  <option value="State Board">State Board</option>
+                  <option value="CBSE">CBSE</option>
+                  <option value="ICSE">ICSE</option>
+                  <option value="Matriculation">Matriculation</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label text-warning small fw-bold">Year</label>
+                <input type="number" name="year_12" class="form-control bg-secondary text-white border-0" placeholder="2023" min="2000" max="2099">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label text-warning small fw-bold">Marks / 600</label>
+                <input type="number" name="marks_12" class="form-control bg-secondary text-white border-0" placeholder="540.0" min="0" max="600" step="0.01">
+              </div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Subject / Group</label><input type="text" name="group_12" class="form-control bg-secondary text-white border-0" maxlength="150"></div>
+              <div class="col-md-4"><label class="form-label text-warning small fw-bold">Medium of Study</label><input type="text" name="medium_12" class="form-control bg-secondary text-white border-0" maxlength="80"></div>
+            </div>
+          </div><!-- /wzS5 -->
+
+          <!-- ══════════════════════════════════════════
+               STEP 6 — REVIEW & CREATE
+          ══════════════════════════════════════════ -->
+          <div class="wz-section" id="wzS6">
+            <div class="alert border-0 mb-3 small" style="background:rgba(255,193,7,.08);color:#ffc107;">
+              <i class="bi bi-info-circle-fill me-1"></i>
+              Review all details before creating the student record. Go back to edit any section.
+            </div>
+            <div id="wzReviewCards" class="row g-3"></div>
+            <div id="wzCreateSpinner" class="text-center py-3 d-none">
+              <div class="spinner-border text-warning" role="status" style="width:2rem;height:2rem;"></div>
+              <span class="text-white ms-2">Creating student record…</span>
+            </div>
+          </div><!-- /wzS6 -->
+
+        </div><!-- /modal-body -->
+
+        <!-- FOOTER -->
+        <div class="modal-footer border-warning justify-content-between" style="background:rgba(255,193,7,.04)">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" onclick="wzReset()">Cancel</button>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-warning d-none" id="wzBtnPrev" onclick="wzGo(-1)">
+              <i class="bi bi-arrow-left me-1"></i>Previous
+            </button>
+            <button type="button" class="btn btn-gold" id="wzBtnNext" onclick="wzGo(1)">
+              Next <i class="bi bi-arrow-right ms-1"></i>
+            </button>
+            <button type="submit" class="btn btn-gold d-none" id="wzBtnCreate" onclick="wzSubmit(this)">
+              <i class="bi bi-check-circle me-1"></i>Create Student
+            </button>
+          </div>
+        </div>
+
+      </form>
     </div>
-</div>
+  </div>
+</div><!-- /addStudentModal -->
+
+<script>
+/* ─── Add-Student Wizard JS ──────────────────────────────── */
+(function(){
+  const TOTAL = 6;
+  let cur = 1;
+
+  /* ── Navigation ── */
+  window.wzGo = function(dir) {
+    if (dir === 1 && !wzValidate(cur)) return;
+    if (dir === 1 && cur === TOTAL) return;
+    if (dir === -1 && cur === 1) return;
+    wzShow(cur + dir);
+  };
+
+  function wzShow(n) {
+    // hide/show sections
+    for (let i = 1; i <= TOTAL; i++) {
+      const s = document.getElementById('wzS' + i);
+      if (s) { s.classList.toggle('active', i === n); }
+    }
+    // dots
+    for (let i = 1; i <= TOTAL; i++) {
+      const d = document.getElementById('wdot' + i);
+      if (!d) continue;
+      d.classList.remove('active', 'done');
+      if (i < n) d.classList.add('done');
+      else if (i === n) d.classList.add('active');
+    }
+    // labels
+    for (let i = 1; i <= TOTAL; i++) {
+      const l = document.getElementById('wlbl' + i);
+      if (l) l.classList.toggle('active', i === n);
+    }
+    // buttons
+    const prev = document.getElementById('wzBtnPrev');
+    const next = document.getElementById('wzBtnNext');
+    const crt  = document.getElementById('wzBtnCreate');
+    if (prev) prev.classList.toggle('d-none', n === 1);
+    if (next) next.classList.toggle('d-none', n === TOTAL);
+    if (crt)  crt.classList.toggle('d-none', n !== TOTAL);
+
+    if (n === TOTAL) wzBuildReview();
+    cur = n;
+  }
+
+  /* ── Per-step validation ── */
+  function wzValidate(step) {
+    let ok = true;
+
+    function markField(el, valid, msg) {
+      if (!el) return;
+      el.classList.toggle('is-invalid', !valid);
+      el.classList.toggle('is-valid', valid);
+      const fb = el.nextElementSibling;
+      if (fb && fb.classList.contains('invalid-feedback') && msg) fb.textContent = msg;
+    }
+
+    if (step === 1) {
+      const reg  = document.getElementById('wf_reg');
+      const name = document.getElementById('wf_name');
+      const dept = document.getElementById('wf_dept');
+      const yr   = document.getElementById('wf_year');
+      const sem  = document.getElementById('wf_sem');
+      const sec  = document.getElementById('wf_sec');
+      const adyr = document.getElementById('wf_adm_yr');
+      const acyr = document.getElementById('wf_ac_yr');
+
+      if (!reg.value.trim()) { markField(reg, false, 'Register number is required.'); ok = false; }
+      else markField(reg, true);
+      if (!name.value.trim()) { markField(name, false, 'Student name is required.'); ok = false; }
+      else markField(name, true);
+      if (!dept.value) { markField(dept, false, 'Department is required.'); ok = false; }
+      else markField(dept, true);
+      if (!yr.value) { markField(yr, false, 'Year is required.'); ok = false; }
+      else markField(yr, true);
+      if (!sem.value) { markField(sem, false, 'Semester is required.'); ok = false; }
+      else markField(sem, true);
+      if (!sec.value) { markField(sec, false, 'Section is required.'); ok = false; }
+      else markField(sec, true);
+      if (!adyr.value || isNaN(parseInt(adyr.value))) { markField(adyr, false, 'Admission year is required.'); ok = false; }
+      else markField(adyr, true);
+      if (!acyr.value.trim()) { markField(acyr, false, 'Academic year is required.'); ok = false; }
+      else markField(acyr, true);
+    }
+
+    if (step === 2) {
+      const dob    = document.getElementById('wf_dob');
+      const gender = document.getElementById('wf_gender');
+      const aadh   = document.getElementById('wf_aadhaar');
+      if (!dob.value) { markField(dob, false, 'Date of birth is required.'); ok = false; }
+      else markField(dob, true);
+      if (!gender.value) { markField(gender, false, 'Gender is required.'); ok = false; }
+      else markField(gender, true);
+      if (aadh.value && aadh.value.replace(/\D/g,'').length !== 12) {
+        aadh.classList.add('is-invalid');
+        document.getElementById('aadhaarFeedback').textContent = 'Aadhaar must be exactly 12 digits.';
+        ok = false;
+      } else { aadh.classList.remove('is-invalid'); }
+    }
+
+    if (step === 3) {
+      const mob   = document.getElementById('wf_mobile');
+      const email = document.getElementById('wf_email');
+      const fmob  = document.getElementById('wf_f_mob');
+      const mmob  = document.getElementById('wf_m_mob');
+      const gmob  = document.getElementById('wf_g_mob');
+
+      const mobVal = mob.value.replace(/\D/g,'');
+      if (!mobVal || mobVal.length !== 10) { markField(mob, false, '10-digit mobile number required.'); ok = false; }
+      else markField(mob, true);
+
+      if (email.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) {
+        markField(email, false, 'Enter a valid email address.'); ok = false;
+      } else { email.classList.remove('is-invalid'); }
+
+      [fmob, mmob, gmob].forEach(function(el){
+        if (el && el.value && el.value.replace(/\D/g,'').length !== 10) {
+          markField(el, false, '10-digit mobile number required.'); ok = false;
+        } else if (el) { el.classList.remove('is-invalid'); }
+      });
+    }
+
+    if (step === 4) {
+      const dist = document.getElementById('ca_district');
+      const st   = document.getElementById('ca_state');
+      const pin  = document.getElementById('ca_pincode');
+      if (!dist.value.trim()) { markField(dist, false, 'District is required.'); ok = false; }
+      else markField(dist, true);
+      if (!st.value.trim()) { markField(st, false, 'State is required.'); ok = false; }
+      else markField(st, true);
+      if (!pin.value || pin.value.replace(/\D/g,'').length !== 6) {
+        markField(pin, false, 'Valid 6-digit PIN code required.'); ok = false;
+      } else markField(pin, true);
+    }
+
+    return ok;
+  }
+
+  /* ── Photo Upload ── */
+  document.addEventListener('DOMContentLoaded', function(){
+    const inp = document.getElementById('addPhotoInput');
+    if (inp) inp.addEventListener('change', function(){
+      const file = this.files[0];
+      const err = document.getElementById('addPhotoErr');
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) {
+        err.textContent = 'File exceeds 5 MB limit.'; err.classList.remove('d-none');
+        this.value = ''; return;
+      }
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (!['jpg','jpeg','png','webp'].includes(ext)) {
+        err.textContent = 'Only JPG, PNG, WEBP accepted.'; err.classList.remove('d-none');
+        this.value = ''; return;
+      }
+      err.classList.add('d-none');
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const prev = document.getElementById('addPhotoPreview');
+        const init = document.getElementById('addPhotoInitials');
+        prev.src = e.target.result;
+        prev.style.display = 'block';
+        init.style.display = 'none';
+      };
+      reader.readAsDataURL(file);
+    });
+
+    // update initials when name changes
+    const nameEl = document.getElementById('wf_name');
+    if (nameEl) nameEl.addEventListener('input', function(){
+      const prev = document.getElementById('addPhotoPreview');
+      if (prev && prev.style.display === 'none') {
+        const init = document.getElementById('addPhotoInitials');
+        const parts = this.value.trim().split(' ').filter(Boolean);
+        if (parts.length >= 2) init.textContent = (parts[0][0] + parts[1][0]).toUpperCase();
+        else if (parts.length === 1) init.textContent = parts[0].substring(0,2).toUpperCase();
+        else init.textContent = '📷';
+      }
+    });
+
+    // Reset when modal closes
+    const modal = document.getElementById('addStudentModal');
+    if (modal) modal.addEventListener('hidden.bs.modal', function(){ wzReset(); });
+  });
+
+  /* ── Hostel toggle ── */
+  window.wzToggleHostel = function() {
+    const stype = document.getElementById('wf_stype');
+    const isHosteller = stype && stype.value === 'Hosteller';
+    document.querySelectorAll('.wz-hostel-field').forEach(function(el){
+      el.classList.toggle('d-none', !isHosteller);
+    });
+    if (!isHosteller) {
+      const h = document.getElementById('wf_hostel');
+      const r = document.getElementById('wf_room');
+      if (h) h.value = '';
+      if (r) r.value = '';
+    }
+  };
+
+  /* ── Same-as-phone checkbox ── */
+  window.wzSyncWA = function() {
+    const cb = document.getElementById('wzSamePhone');
+    if (cb && cb.checked) {
+      const wa = document.getElementById('wf_wa');
+      const mob = document.getElementById('wf_mobile');
+      if (wa && mob) wa.value = mob.value;
+    }
+  };
+  window.wzSamePhone = function(cb) {
+    if (cb.checked) {
+      const wa = document.getElementById('wf_wa');
+      const mob = document.getElementById('wf_mobile');
+      if (wa && mob) { wa.value = mob.value; wa.readOnly = true; }
+    } else {
+      const wa = document.getElementById('wf_wa');
+      if (wa) wa.readOnly = false;
+    }
+  };
+
+  /* ── Same-as-comm address checkbox ── */
+  window.wzSyncPerm = function() {
+    const cb = document.getElementById('wzSameAddr');
+    if (!cb || !cb.checked) return;
+    const map = [
+      ['ca_door','pa_door'],['ca_street','pa_street'],['ca_area','pa_area'],
+      ['ca_village','pa_village'],['ca_city','pa_city'],['ca_taluk','pa_taluk'],
+      ['ca_district','pa_district'],['ca_state','pa_state'],['ca_pincode','pa_pincode'],
+      ['comm_post_office','pa_post_office'],['comm_country','pa_country']
+    ];
+    map.forEach(function(pair){
+      const src = document.getElementById(pair[0]);
+      const dst = document.getElementById(pair[1]);
+      if (src && dst) dst.value = src.value;
+    });
+    // toggle perm fields readonly
+    document.querySelectorAll('#permAddrBlock input').forEach(function(el){
+      el.readOnly = true; el.style.opacity = '.6';
+    });
+  };
+  // Watch communication address fields while same-addr is checked
+  document.addEventListener('DOMContentLoaded', function(){
+    ['ca_door','ca_street','ca_area','ca_village','ca_city','ca_taluk','ca_district','ca_state','ca_pincode','comm_post_office','comm_country'].forEach(function(id){
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', function(){ wzSyncPerm(); });
+    });
+    const wzCb = document.getElementById('wzSameAddr');
+    if (wzCb) wzCb.addEventListener('change', function(){
+      if (!this.checked) {
+        document.querySelectorAll('#permAddrBlock input').forEach(function(el){
+          el.readOnly = false; el.style.opacity = '';
+        });
+      } else {
+        wzSyncPerm();
+      }
+    });
+  });
+
+  /* ── Review Summary builder ── */
+  function vzVal(id) {
+    const el = document.getElementById(id);
+    if (!el) return '—';
+    if (el.tagName === 'SELECT') return el.options[el.selectedIndex]?.text || '—';
+    return el.value.trim() || '—';
+  }
+
+  function wzBuildReview() {
+    const container = document.getElementById('wzReviewCards');
+    if (!container) return;
+
+    function fv(id) {
+      const el = document.getElementById(id);
+      if (!el) return '—';
+      if (el.tagName === 'SELECT') return el.options[el.selectedIndex]?.text || '—';
+      return el.value.trim() || '—';
+    }
+    function fvName(id) { return document.getElementById(id)?.value?.trim() || '—'; }
+
+    const sections = [
+      {
+        title: '📋 Basic Details',
+        rows: [
+          ['Register No', fv('wf_reg')],
+          ['Name', fv('wf_name')],
+          ['Department', fv('wf_dept')],
+          ['Degree', fv('wf_degree')],
+          ['Batch Year', fv('wf_adm_yr')],
+          ['Academic Year', fv('wf_ac_yr')],
+          ['Current Year', fv('wf_year')],
+          ['Semester', fv('wf_sem')],
+          ['Section', fv('wf_sec')],
+          ['Student Type', fv('wf_stype')],
+          ['Enrollment', fv('wf_enroll')],
+        ]
+      },
+      {
+        title: '👤 Personal Details',
+        rows: [
+          ['Date of Birth', fv('wf_dob')],
+          ['Gender', fv('wf_gender')],
+          ['Native Place', fvName('wf_native')],
+          ['Community', fv(document.querySelector('[name="community"]')?.id || '')],
+          ['Hostel/Block', fvName('wf_hostel') !== '—' ? fvName('wf_hostel') : 'N/A'],
+          ['Room No', fvName('wf_room') !== '—' ? fvName('wf_room') : 'N/A'],
+        ]
+      },
+      {
+        title: '📞 Contact & Family',
+        rows: [
+          ['Student Mobile', fvName('wf_mobile')],
+          ['WhatsApp', fvName('wf_wa') || fvName('wf_mobile')],
+          ['College Email', fvName('wf_email') || '—'],
+          ['Father Name', fvName(document.querySelector('[name="father_name"]')?.id || '') || (document.querySelector('[name="father_name"]')?.value || '—')],
+          ['Father Mobile', fvName('wf_f_mob')],
+          ['Mother Name', (document.querySelector('[name="mother_name"]')?.value?.trim() || '—')],
+          ['Mother Mobile', fvName('wf_m_mob')],
+        ]
+      },
+      {
+        title: '🏠 Address',
+        rows: [
+          ['Comm. City', fvName('ca_city')],
+          ['Comm. District', fvName('ca_district')],
+          ['Comm. State', fvName('ca_state')],
+          ['Comm. PIN', fvName('ca_pincode')],
+          ['Perm. Same as Comm', document.getElementById('wzSameAddr')?.checked ? 'Yes' : 'No'],
+        ]
+      }
+    ];
+
+    container.innerHTML = sections.map(function(sec){
+      const rows = sec.rows.map(function(r){
+        return `<dt>${r[0]}</dt><dd>${r[1] || '—'}</dd>`;
+      }).join('');
+      return `<div class="col-md-6"><div class="review-card"><strong class="text-warning d-block mb-2">${sec.title}</strong><dl class="mb-0">${rows}</dl></div></div>`;
+    }).join('');
+  }
+
+  /* ── Submit protection (double-click) ── */
+  window.wzSubmit = function(btn) {
+    if (!wzValidate(5)) { wzGo(0); return false; } // if still on step 5
+    const spinner = document.getElementById('wzCreateSpinner');
+    if (spinner) spinner.classList.remove('d-none');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>Creating…';
+    return true; // allow form submit
+  };
+
+  /* ── Reset wizard ── */
+  window.wzReset = function() {
+    const form = document.getElementById('addStudentForm');
+    if (form) form.reset();
+    // Reset photo
+    const prev = document.getElementById('addPhotoPreview');
+    const init = document.getElementById('addPhotoInitials');
+    if (prev) { prev.style.display = 'none'; prev.src = ''; }
+    if (init) { init.style.display = ''; init.textContent = '📷'; }
+    // Remove validation states
+    document.querySelectorAll('#addStudentForm .is-invalid, #addStudentForm .is-valid').forEach(function(el){
+      el.classList.remove('is-invalid','is-valid');
+    });
+    // Restore perm addr
+    document.querySelectorAll('#permAddrBlock input').forEach(function(el){
+      el.readOnly = false; el.style.opacity = '';
+    });
+    // Restore create button
+    const btn = document.getElementById('wzBtnCreate');
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-check-circle me-1"></i>Create Student'; }
+    const sp = document.getElementById('wzCreateSpinner');
+    if (sp) sp.classList.add('d-none');
+    // Go to step 1
+    wzShow(1);
+  };
+
+  /* Init to step 1 */
+  wzShow(1);
+})();
+</script>
+
 
 <!-- =========================================================
      MASTER STUDENT DETAILS MODAL (Blue-to-Purple Theme Matching Images 3-6)
@@ -445,7 +1339,7 @@
 
                                 <h5 class="fw-bold text-white mb-1" id="m_student_name">Student Name</h5>
                                 <div class="text-gold small fw-bold mb-2" id="m_student_reg">25CSE001</div>
-                                <span class="badge bg-dark border border-secondary text-white-50 px-3 py-1 mb-3" id="m_residence_badge">Day Scholar</span>
+                                <span class="badge bg-dark border border-secondary text-white-50 px-3 py-1 mb-3" id="m_residence_badge">Not provided</span>
 
                                 <!-- Quick KPI Stats -->
                                 <div class="row g-2 text-center mb-3">
@@ -486,7 +1380,12 @@
                                 </li>
                                 <li class="nav-item" role="presentation">
                                     <button class="nav-link" id="tab-personal" data-bs-toggle="pill" data-bs-target="#pane-personal" type="button" role="tab">
-                                        <i class="bi bi-person-fill me-1"></i> Personal
+                                        <i class="bi bi-person-fill me-1"></i> Personal Information
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link" id="tab-parent" data-bs-toggle="pill" data-bs-target="#pane-parent" type="button" role="tab">
+                                        <i class="bi bi-people-fill me-1"></i> Parent &amp; Guardian
                                     </button>
                                 </li>
                                 <li class="nav-item" role="presentation">
@@ -496,7 +1395,32 @@
                                 </li>
                                 <li class="nav-item" role="presentation">
                                     <button class="nav-link" id="tab-academic" data-bs-toggle="pill" data-bs-target="#pane-academic" type="button" role="tab">
-                                        <i class="bi bi-mortarboard-fill me-1"></i> Academic
+                                        <i class="bi bi-mortarboard-fill me-1"></i> Academic Information
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link" id="tab-residence" data-bs-toggle="pill" data-bs-target="#pane-residence" type="button" role="tab">
+                                        <i class="bi bi-house-fill me-1"></i> Residence Information
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link" id="tab-semester-records" data-bs-toggle="pill" data-bs-target="#pane-semester-records" type="button" role="tab">
+                                        <i class="bi bi-journal-check me-1"></i> Semester Records
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link" id="tab-attendance" data-bs-toggle="pill" data-bs-target="#pane-attendance" type="button" role="tab">
+                                        <i class="bi bi-calendar2-check me-1"></i> Attendance
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link" id="tab-gpa" data-bs-toggle="pill" data-bs-target="#pane-gpa" type="button" role="tab">
+                                        <i class="bi bi-graph-up-arrow me-1"></i> GPA &amp; CGPA
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link" id="tab-counselling" data-bs-toggle="pill" data-bs-target="#pane-counselling" type="button" role="tab">
+                                        <i class="bi bi-chat-square-text me-1"></i> Counselling Reports
                                     </button>
                                 </li>
                                 <li class="nav-item" role="presentation">
@@ -507,6 +1431,11 @@
                                 <li class="nav-item" role="presentation">
                                     <button class="nav-link" id="tab-marksheets" data-bs-toggle="pill" data-bs-target="#pane-marksheets" type="button" role="tab">
                                         <i class="bi bi-file-earmark-bar-graph-fill me-1"></i> Marksheets
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link" id="tab-documents" data-bs-toggle="pill" data-bs-target="#pane-documents" type="button" role="tab">
+                                        <i class="bi bi-folder2-open me-1"></i> Certificates &amp; Documents
                                     </button>
                                 </li>
                             </ul>
@@ -596,6 +1525,8 @@
                                                     <div class="modal-detail-value highlight-cyan" id="m_p_community">--</div>
                                                 </div>
                                             </div>
+                                            <div class="col-sm-6 col-md-4"><div class="modal-detail-pill"><div class="modal-detail-label">Caste</div><div class="modal-detail-value" id="m_p_caste">--</div></div></div>
+                                            <div class="col-sm-6 col-md-4"><div class="modal-detail-pill"><div class="modal-detail-label">Cut-off Mark</div><div class="modal-detail-value" id="m_p_cutoff">--</div></div></div>
                                             <div class="col-sm-6 col-md-4">
                                                 <div class="modal-detail-pill">
                                                     <div class="modal-detail-label">Admission Quota</div>
@@ -637,6 +1568,7 @@
                                                     </button>
                                                 </div>
                                             </div>
+                                            <div class="col-sm-6 col-md-4"><div class="modal-detail-pill"><div class="modal-detail-label">PAN Number</div><div class="modal-detail-value text-gold" id="m_p_pan">Not provided</div></div></div>
                                         </div>
                                     </div>
                                 </div>
@@ -772,7 +1704,7 @@
                                             <div class="col-sm-6 col-md-4">
                                                 <div class="modal-detail-pill">
                                                     <div class="modal-detail-label">Academic Year</div>
-                                                    <div class="modal-detail-value" id="m_ac_acad_year">2025-2026</div>
+                                                    <div class="modal-detail-value" id="m_ac_acad_year">Not provided</div>
                                                 </div>
                                             </div>
                                             <div class="col-sm-6 col-md-4">
@@ -819,7 +1751,63 @@
                                             </div>
                                         </div>
                                     </div>
+                                    <div class="modal-section-card mt-3">
+                                        <div class="modal-section-title"><i class="bi bi-journal-bookmark"></i> Previous Qualifications</div>
+                                        <div class="table-responsive"><table class="table table-sm table-dark align-middle mb-0"><thead><tr><th>Qualification</th><th>Subject / Group</th><th>Institution / Board</th><th>Medium</th><th>Marks</th><th>Year</th></tr></thead><tbody id="m_qualifications_tbody"><tr><td colspan="6" class="text-white-50">No qualification records.</td></tr></tbody></table></div>
+                                    </div>
+                                    <div class="modal-section-card mt-3"><div class="modal-section-title"><i class="bi bi-plus-circle"></i> Add Qualification</div><form id="m_qualification_form" class="row g-2"><div class="col-md-2"><label class="form-label small text-warning">Qualification</label><select class="form-select" name="level"><option>SSLC</option><option>HSC</option><option>Diploma</option><option>Other</option></select></div><div class="col-md-3"><label class="form-label small text-warning">Institution</label><input class="form-control" name="institution" maxlength="200"></div><div class="col-md-2"><label class="form-label small text-warning">Subject / Group</label><input class="form-control" name="subject_group" maxlength="150"></div><div class="col-md-2"><label class="form-label small text-warning">Board</label><input class="form-control" name="board" maxlength="100"></div><div class="col-md-3"><label class="form-label small text-warning">Medium</label><input class="form-control" name="medium" maxlength="80"></div><div class="col-md-2"><label class="form-label small text-warning">Percentage</label><input class="form-control" name="percentage" type="number" min="0" max="100" step="0.01"></div><div class="col-md-2"><label class="form-label small text-warning">Year Completed</label><input class="form-control" name="passing_year" type="number" min="1900" max="2100"></div><div class="col-12"><button class="btn btn-sm btn-warning" type="submit">Save Qualification</button><span class="small ms-2" id="m_qualification_status" role="status"></span></div></form></div>
+                                    <div class="modal-section-card mt-3">
+                                        <div class="modal-section-title"><i class="bi bi-bullseye"></i> Student Goals</div>
+                                        <form id="m_goal_form" class="row g-2">
+                                            <div class="col-md-6"><label class="form-label small text-warning">Personal Goal</label><textarea class="form-control" name="personal_goal" rows="2" maxlength="4000"></textarea></div>
+                                            <div class="col-md-6"><label class="form-label small text-warning">Academic Goal</label><textarea class="form-control" name="academic_goal" rows="2" maxlength="4000"></textarea></div>
+                                            <div class="col-md-3"><label class="form-label small text-warning">Target Percentage</label><input class="form-control" name="target_percentage" type="number" min="0" max="100" step="0.01"></div>
+                                            <div class="col-md-3"><label class="form-label small text-warning">Target CGPA</label><input class="form-control" name="target_cgpa" type="number" min="0" max="10" step="0.01"></div>
+                                            <div class="col-md-3"><label class="form-label small text-warning">Career Objective</label><input class="form-control" name="career_objective" maxlength="4000"></div>
+                                            <div class="col-md-3"><label class="form-label small text-warning">Placement Goal</label><input class="form-control" name="placement_goal" maxlength="4000"></div>
+                                            <div class="col-12"><button class="btn btn-sm btn-warning" type="submit">Save Goals</button><span class="small ms-2" id="m_goal_status" role="status"></span></div>
+                                        </form>
+                                    </div>
                                 </div>
+
+                                <div class="tab-pane fade" id="pane-parent" role="tabpanel">
+                                    <div class="modal-section-card"><div class="modal-section-title"><i class="bi bi-people-fill"></i> Parent &amp; Guardian Contacts</div>
+                                        <div class="row g-3" id="m_parent_details"></div>
+                                    </div>
+                                </div>
+
+                                <div class="tab-pane fade" id="pane-residence" role="tabpanel">
+                                    <div class="modal-section-card mb-3"><div class="modal-section-title"><i class="bi bi-house-fill"></i> Residence &amp; Transport</div>
+                                        <form id="m_residence_form" class="row g-2">
+                                        <div class="col-md-4"><label class="form-label small text-warning">Residence Type</label><select class="form-select" name="student_type"><option value="">Not provided</option><option>Day Scholar</option><option>Hosteller</option></select></div>
+                                            <div class="col-md-4"><label class="form-label small text-warning">Stay With</label><input class="form-control" name="stay_with" maxlength="120"></div>
+                                            <div class="col-md-4"><label class="form-label small text-warning">Mode of Transport</label><input class="form-control" name="mode_of_transport" maxlength="100"></div>
+                                            <div class="col-md-4"><label class="form-label small text-warning">Boarding Point</label><input class="form-control" name="boarding_point" maxlength="150"></div>
+                                            <div class="col-md-4"><label class="form-label small text-warning">Hostel</label><input class="form-control" name="hostel_name" maxlength="100"></div>
+                                            <div class="col-md-4"><label class="form-label small text-warning">Block / Room</label><div class="input-group"><input class="form-control" name="hostel_block" placeholder="Block"><input class="form-control" name="room_no" placeholder="Room"></div></div>
+                                            <div class="col-md-6"><label class="form-label small text-warning">Residential Address</label><textarea class="form-control" name="residential_address" rows="2" maxlength="1000"></textarea></div>
+                                            <div class="col-md-3"><label class="form-label small text-warning">Academic Year (hostel history)</label><input class="form-control" name="academic_year" placeholder="e.g. 2026-2027" maxlength="20"></div>
+                                            <div class="col-12"><button class="btn btn-sm btn-warning" type="submit">Save Residence</button><span class="small ms-2" id="m_residence_status" role="status"></span></div>
+                                        </form>
+                                    </div>
+                                    <div class="modal-section-card"><div class="modal-section-title"><i class="bi bi-clock-history"></i> Hostel History</div><div id="m_hostel_history" class="table-responsive"></div></div>
+                                </div>
+
+                                <div class="tab-pane fade" id="pane-semester-records" role="tabpanel">
+                                    <div class="modal-section-card mb-3"><div class="modal-section-title"><i class="bi bi-journal-check"></i> Subject-wise Assessment Records</div>
+                                        <div class="table-responsive"><table class="table table-sm table-dark align-middle"><thead><tr><th>#</th><th>Semester</th><th>Code</th><th>Subject</th><th>Test</th><th>Target</th><th>Internal</th><th>Score / Grade</th><th>Passing</th></tr></thead><tbody id="m_subject_results_tbody"><tr><td colspan="9" class="text-white-50">No subject results recorded.</td></tr></tbody></table></div>
+                                    </div>
+                                    <div class="modal-section-card mb-3"><div class="modal-section-title"><i class="bi bi-pencil-square"></i> Add or Update Subject Result</div>
+                                        <form id="m_subject_result_form" class="row g-2"><div class="col-md-4"><label class="form-label small text-warning">Subject</label><select class="form-select" name="subject_id" id="m_subject_result_subject" required><option value="">Select configured subject</option></select></div><div class="col-md-2"><label class="form-label small text-warning">Semester</label><select class="form-select" name="semester" id="m_subject_result_semester">{% for sem in range(1, 9) %}<option value="{{ sem }}">{{ sem }}</option>{% endfor %}</select></div><div class="col-md-2"><label class="form-label small text-warning">Assessment</label><select class="form-select" name="exam_type"><option>IAT-1</option><option>IAT-2</option><option>Internal</option><option>ESE</option><option>Practical</option></select></div><div class="col-md-2"><label class="form-label small text-warning">Marks</label><input class="form-control" name="marks_obtained" type="number" min="0" step="0.01" required></div><div class="col-md-2"><label class="form-label small text-warning">Maximum</label><input class="form-control" name="max_marks" type="number" min="1" step="0.01" value="100" required></div><div class="col-md-3"><label class="form-label small text-warning">Target</label><input class="form-control" name="target_marks" type="number" min="0" step="0.01"></div><div class="col-md-3"><label class="form-label small text-warning">Internal Marks</label><input class="form-control" name="internal_marks" type="number" min="0" step="0.01"></div><div class="col-md-2"><label class="form-label small text-warning">Grade</label><input class="form-control" name="grade" maxlength="10"></div><div class="col-md-4"><label class="form-label small text-warning">Passing Month &amp; Year</label><input class="form-control" name="passing_month_year" maxlength="30" placeholder="e.g. May 2026"></div><div class="col-12"><button class="btn btn-sm btn-warning" type="submit">Save Subject Result</button><span class="small ms-2" id="m_subject_result_status" role="status"></span></div></form>
+                                    </div>
+                                    <div class="modal-section-card"><div class="modal-section-title"><i class="bi bi-pencil-square"></i> Record Semester Result</div>
+                                        <form id="m_semester_result_form" class="row g-2"><div class="col-md-2"><label class="form-label small text-warning">Semester</label><select class="form-select" name="semester" required><option value="">Select</option>{% for sem in range(1, 9) %}<option value="{{ sem }}">{{ sem }}</option>{% endfor %}</select></div><div class="col-md-2"><label class="form-label small text-warning">GPA</label><input class="form-control" name="gpa" type="number" min="0" max="10" step="0.01"></div><div class="col-md-2"><label class="form-label small text-warning">CGPA</label><input class="form-control" name="cgpa" type="number" min="0" max="10" step="0.01"></div><div class="col-md-2"><label class="form-label small text-warning">Attendance %</label><input class="form-control" name="attendance_percentage" type="number" min="0" max="100" step="0.01"></div><div class="col-md-2"><label class="form-label small text-warning">Class Rank</label><input class="form-control" name="class_rank" type="number" min="1"></div><div class="col-md-2"><label class="form-label small text-warning">Academic Year</label><input class="form-control" name="academic_year" maxlength="50"></div><div class="col-md-3"><label class="form-label small text-warning">Result Status</label><select class="form-select" name="result_status" required><option value="">Select status</option><option>PASS</option><option>RA</option><option>WITHHELD</option></select></div><div class="col-md-9"><label class="form-label small text-warning">Academic Remarks</label><input class="form-control" name="academic_remarks" maxlength="4000"></div><div class="col-12"><button class="btn btn-sm btn-warning" type="submit">Save Semester Record</button><span class="small ms-2" id="m_semester_status" role="status"></span></div></form>
+                                    </div>
+                                </div>
+
+                                <div class="tab-pane fade" id="pane-attendance" role="tabpanel"><div class="modal-section-card"><div class="modal-section-title"><i class="bi bi-calendar2-check"></i> Attendance by Subject</div><div class="table-responsive"><table class="table table-sm table-dark"><thead><tr><th>Subject</th><th>Present</th><th>Conducted</th><th>Percentage</th></tr></thead><tbody id="m_attendance_tbody"><tr><td colspan="4" class="text-white-50">No attendance rows.</td></tr></tbody></table></div></div></div>
+                                <div class="tab-pane fade" id="pane-gpa" role="tabpanel"><div class="modal-section-card"><div class="modal-section-title"><i class="bi bi-graph-up-arrow"></i> Semester GPA, CGPA &amp; Standing</div><div class="table-responsive"><table class="table table-sm table-dark"><thead><tr><th>Semester</th><th>Academic Year</th><th>Attendance</th><th>GPA</th><th>CGPA</th><th>Rank</th><th>Result</th><th>Remarks</th></tr></thead><tbody id="m_gpa_tbody"><tr><td colspan="8" class="text-white-50">No semester GPA records.</td></tr></tbody></table></div></div></div>
+                                <div class="tab-pane fade" id="pane-counselling" role="tabpanel"><div class="modal-section-card mb-3"><div class="modal-section-title"><i class="bi bi-chat-square-text"></i> Counselling History</div><div id="m_counselling_history" class="row g-3"><div class="text-white-50 small">No counselling records.</div></div></div><div class="modal-section-card"><div class="modal-section-title"><i class="bi bi-plus-circle"></i> Add Counselling Record</div><form id="m_counselling_form" class="row g-2"><div class="col-md-2"><label class="form-label small text-warning">Semester</label><select class="form-select" name="semester" required><option value="">Select</option>{% for sem in range(1, 9) %}<option value="{{ sem }}">{{ sem }}</option>{% endfor %}</select></div><div class="col-md-2"><label class="form-label small text-warning">Test</label><select class="form-select" name="test"><option>IAT-1</option><option>IAT-2</option><option>Other</option></select></div><div class="col-md-4"><label class="form-label small text-warning">Reason</label><input class="form-control" name="reason" maxlength="4000"></div><div class="col-md-4"><label class="form-label small text-warning">Corrective Action</label><input class="form-control" name="corrective_action" maxlength="4000"></div><div class="col-md-3"><label class="form-label small text-warning">Next Test Target</label><input class="form-control" name="target_in_next_test" maxlength="80"></div><div class="col-md-3"><label class="form-label small text-warning">Signature Date</label><input class="form-control" type="date" name="signature_date"></div><div class="col-md-6"><label class="form-label small text-warning">Tutor Remarks</label><input class="form-control" name="tutor_remarks" maxlength="4000"></div><div class="col-12"><button class="btn btn-sm btn-warning" type="submit">Save Counselling Record</button><span class="small ms-2" id="m_counselling_status" role="status"></span></div></form></div></div>
 
                                 <!-- 5. TIMETABLE TAB -->
                                 <div class="tab-pane fade" id="pane-timetable" role="tabpanel">
@@ -874,6 +1862,62 @@
                                         </div>
                                     </div>
                                 </div>
+                                <div class="tab-pane fade" id="pane-documents" role="tabpanel">
+                                    <div class="modal-section-card mb-3">
+                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                                            <div class="modal-section-title mb-0"><i class="bi bi-folder2-open"></i> Student Certificates &amp; Documents</div>
+                                            <button type="button" class="btn btn-sm btn-outline-warning" id="m_documents_combined" disabled>
+                                                <i class="bi bi-file-earmark-pdf me-1"></i> Download Combined PDF
+                                            </button>
+                                        </div>
+                                        <div id="m_documents_container" class="row g-3">
+                                            <div class="col-12 text-white-50 small">Documents will appear here.</div>
+                                        </div>
+                                    </div>
+                                    <div class="modal-section-card" id="m_document_upload_card">
+                                        <div class="modal-section-title"><i class="bi bi-cloud-arrow-up"></i> Upload Document</div>
+                                        <form id="m_document_upload_form" class="row g-3" enctype="multipart/form-data">
+                                            <div class="col-md-4">
+                                                <label class="form-label small text-warning">Category</label>
+                                                <input class="form-control" name="category" list="studentDocumentCategories" maxlength="80" value="Other Documents" required>
+                                                <datalist id="studentDocumentCategories">
+                                                    <option>SSLC Marksheet</option><option>HSC Marksheet</option><option>Diploma Certificate</option>
+                                                    <option>Transfer Certificate</option><option>Community Certificate</option><option>Aadhaar Document</option>
+                                                    <option>PAN Document</option><option>Course Completion Certificate</option><option>Internship Certificate</option>
+                                                    <option>Workshop Certificate</option><option>Achievement Certificate</option><option>Sports Certificate</option>
+                                                    <option>Placement Certificate</option><option>Other Documents</option>
+                                                </datalist>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label class="form-label small text-warning">Document Name <span class="text-white-50">(optional)</span></label>
+                                                <input class="form-control" name="name" maxlength="150" placeholder="Uses filename if blank">
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label class="form-label small text-warning">File <span class="text-white-50">(PDF, JPG, PNG · 16 MB max)</span></label>
+                                                <input class="form-control" name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" required>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label class="form-label small text-warning">Academic Year</label>
+                                                <input class="form-control" name="academic_year" maxlength="50" placeholder="e.g. 2026-2027">
+                                            </div>
+                                            <div class="col-md-2">
+                                                <label class="form-label small text-warning">Semester</label>
+                                                <select class="form-select" name="semester"><option value="">Not applicable</option>{% for sem in range(1, 9) %}<option value="{{ sem }}">{{ sem }}</option>{% endfor %}</select>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label small text-warning">Description</label>
+                                                <input class="form-control" name="description" maxlength="4000" placeholder="Optional notes">
+                                            </div>
+                                            <div class="col-12 d-none" id="m_document_upload_progress_wrap">
+                                                <div class="progress" role="progressbar" aria-label="Upload progress"><div class="progress-bar bg-warning text-dark" id="m_document_upload_progress" style="width:0%">0%</div></div>
+                                            </div>
+                                            <div class="col-12 d-flex align-items-center gap-3">
+                                                <button class="btn btn-warning btn-sm" type="submit" id="m_document_upload_submit"><i class="bi bi-upload me-1"></i> Upload Document</button>
+                                                <span class="small" id="m_document_upload_status" role="status"></span>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -882,9 +1926,543 @@
         </div>
     </div>
 </div>
+
+<!-- ======================================================= -->
+<!-- MASTER UPGRADED EDIT STUDENT MODAL (6-TAB EXPANDED)     -->
+<!-- ======================================================= -->
+<div class="modal fade edit-student-modal" id="masterEditStudentModal" tabindex="-1" aria-labelledby="masterEditStudentModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <!-- Modal Header -->
+            <div class="modal-header">
+                <div class="d-flex align-items-center">
+                    <div class="modal-icon-badge me-3">
+                        <i class="bi bi-pencil-square"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0 text-warning" id="masterEditStudentModalLabel">
+                            Edit Student · <span id="editModalHeaderReg" class="text-gold">--</span>
+                        </h5>
+                        <small class="text-white-50" id="editModalHeaderName">Complete Academic & Personal Record</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" onclick="confirmCloseEditModal()" aria-label="Close"></button>
+            </div>
+
+            <!-- Loading Spinner State -->
+            <div id="edit_modal_loading_spinner" class="text-center py-5">
+                <div class="spinner-border text-warning" style="width: 3rem; height: 3rem;" role="status">
+                    <span class="visually-hidden">Loading student details...</span>
+                </div>
+                <p class="mt-3 text-white-50">Loading student editable records...</p>
+            </div>
+
+            <!-- Main Modal Body Content -->
+            <div id="edit_modal_content_body" class="modal-body p-4 d-none">
+                <!-- Alert Feedback -->
+                <div id="edit_modal_error_alert" class="alert alert-danger d-none mb-3" role="alert"></div>
+                <div id="edit_modal_success_alert" class="alert alert-success d-none mb-3" role="alert"></div>
+
+                <!-- 5-Tab Navigation Bar -->
+                <ul class="nav nav-pills modal-nav-pills flex-wrap mb-4" id="editStudentTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="tab-btn-edit-basic" data-bs-toggle="tab" data-bs-target="#tab-edit-basic" type="button" role="tab">
+                            <i class="bi bi-person-bounding-box me-1"></i> 1. Basic & Profile
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-btn-edit-contact" data-bs-toggle="tab" data-bs-target="#tab-edit-contact" type="button" role="tab">
+                            <i class="bi bi-telephone-fill me-1"></i> 2. Contact & Family
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-btn-edit-address" data-bs-toggle="tab" data-bs-target="#tab-edit-address" type="button" role="tab">
+                            <i class="bi bi-geo-alt-fill me-1"></i> 3. Addresses
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-btn-edit-academic" data-bs-toggle="tab" data-bs-target="#tab-edit-academic" type="button" role="tab">
+                            <i class="bi bi-mortarboard-fill me-1"></i> 4. Academic & Admission
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-btn-edit-review" data-bs-toggle="tab" data-bs-target="#tab-edit-review" type="button" role="tab">
+                            <i class="bi bi-check2-circle me-1"></i> 5. Review & Save
+                        </button>
+                    </li>
+                </ul>
+
+                <!-- Form Container -->
+                <form id="masterEditStudentForm" enctype="multipart/form-data">
+                    <input type="hidden" id="edit_student_id" name="student_id" value="">
+                    <input type="hidden" id="edit_remove_photo_flag" name="remove_photo" value="0">
+
+                    <div class="tab-content" id="editStudentTabContent">
+                        <!-- ========================================== -->
+                        <!-- TAB 1: BASIC & PROFILE                     -->
+                        <!-- ========================================== -->
+                        <div class="tab-pane fade show active" id="tab-edit-basic" role="tabpanel">
+                            <div class="modal-section-card mb-4">
+                                <div class="modal-section-title"><i class="bi bi-camera-fill"></i> Profile Photograph Management</div>
+                                <div class="row align-items-center g-3">
+                                    <div class="col-auto">
+                                        <div class="edit-photo-preview-box">
+                                            <img id="edit_photo_preview_img" src="" alt="Student Preview" class="img-fluid rounded-circle d-none" style="width: 80px; height: 80px; object-fit: cover; border: 2px solid #FFC400;">
+                                            <div id="edit_photo_initials" class="rounded-circle bg-warning text-dark fw-bold d-flex align-items-center justify-content-center" style="width: 80px; height: 80px; font-size: 1.5rem;">ST</div>
+                                        </div>
+                                    </div>
+                                    <div class="col">
+                                        <div class="d-flex flex-wrap gap-2">
+                                            <label for="edit_photo_input" class="btn btn-sm btn-outline-warning">
+                                                <i class="bi bi-upload me-1"></i> Upload / Replace Photo
+                                            </label>
+                                            <input type="file" id="edit_photo_input" name="photo" class="d-none" accept=".jpg,.jpeg,.png,.webp" onchange="handleEditPhotoSelect(event)">
+                                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeEditPhoto()">
+                                                <i class="bi bi-trash me-1"></i> Remove Photo
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="cancelEditPhoto()">
+                                                <i class="bi bi-arrow-counterclockwise me-1"></i> Cancel Photo Change
+                                            </button>
+                                        </div>
+                                        <small class="text-white-50 d-block mt-2">Accepted formats: JPG, JPEG, PNG, WEBP (Max 5 MB). Stored as secure canonical path.</small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="modal-section-card">
+                                <div class="modal-section-title"><i class="bi bi-person-badge-fill"></i> Basic Profile & Personal Details</div>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-warning">Student Full Name <span class="text-danger">*</span></label>
+                                        <input type="text" id="edit_name" name="name" class="form-control" required placeholder="Enter student full name">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-warning">Register Number <span class="text-danger">*</span></label>
+                                        <input type="text" id="edit_register_no" name="register_no" class="form-control" required maxlength="50" autocomplete="off" oninput="this.value=this.value.toUpperCase()">
+                                        <small class="text-white-50">Changing this also updates the student's login username.</small>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold text-warning">Gender</label>
+                                        <select id="edit_gender" name="gender" class="form-select">
+                                            <option value="">Not provided</option>
+                                            <option value="Male">Male</option>
+                                            <option value="Female">Female</option>
+                                            <option value="Other">Other</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold text-warning">Date of Birth</label>
+                                        <input type="date" id="edit_dob" name="dob" class="form-control">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold text-warning">Blood Group</label>
+                                        <select id="edit_blood_group" name="blood_group" class="form-select">
+                                            <option value="">-- Select Blood Group --</option>
+                                            <option value="A+">A+</option>
+                                            <option value="A-">A-</option>
+                                            <option value="B+">B+</option>
+                                            <option value="B-">B-</option>
+                                            <option value="AB+">AB+</option>
+                                            <option value="AB-">AB-</option>
+                                            <option value="O+">O+</option>
+                                            <option value="O-">O-</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold text-warning">Community</label>
+                                        <select id="edit_community" name="community" class="form-select">
+                                            <option value="">Not provided</option>
+                                            <option value="OC">OC - Open Competition</option>
+                                            <option value="BC">BC - Backward Class</option>
+                                            <option value="BCM">BCM - Backward Class Muslim</option>
+                                            <option value="MBC">MBC - Most Backward Class</option>
+                                            <option value="SC">SC - Scheduled Caste</option>
+                                            <option value="SCA">SCA - SC Arunthathiyar</option>
+                                            <option value="ST">ST - Scheduled Tribe</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold text-warning">Admission Quota</label>
+                                        <select id="edit_quota" name="quota" class="form-select">
+                                            <option value="">Not provided</option>
+                                            <option value="Government">Government</option>
+                                            <option value="Management">Management</option>
+                                            <option value="NRI">NRI</option>
+                                            <option value="Sports">Sports</option>
+                                            <option value="Other">Other</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Residence Type</label>
+                                        <select id="edit_student_type" name="student_type" class="form-select" onchange="toggleHostelFields(this.value.toLowerCase() === 'hosteller')">
+                                            <option value="">Not provided</option>
+                                            <option value="Day Scholar">Day Scholar</option>
+                                            <option value="Hosteller">Hosteller</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Native Place</label>
+                                        <input type="text" id="edit_native_place" name="native_place" class="form-control" placeholder="e.g. Coimbatore">
+                                    </div>
+
+                                    <!-- Conditional Hosteller Details Container -->
+                                    <div id="edit_hostel_fields_container" class="col-12 d-none">
+                                        <div class="p-3 rounded border border-warning bg-surface-alt">
+                                            <h6 class="text-warning fw-bold mb-3"><i class="bi bi-buildings me-2"></i>Hostel Accommodation Details</h6>
+                                            <div class="row g-3">
+                                                <div class="col-md-6">
+                                                    <label class="form-label small fw-bold text-warning">Hostel Block / Name</label>
+                                                    <input type="text" id="edit_hostel_name" name="hostel_name" class="form-control" placeholder="e.g. Kaveri Hostel Block B">
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <label class="form-label small fw-bold text-warning">Room Number</label>
+                                                    <input type="text" id="edit_room_no" name="room_no" class="form-control" placeholder="e.g. 304">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-warning">Aadhaar Card Number (12 Digits)</label>
+                                        <div class="input-group">
+                                            <input type="password" id="edit_aadhaar_no" name="aadhaar_no" class="form-control" placeholder="12-digit Aadhaar" maxlength="12">
+                                            <button class="btn btn-outline-warning" type="button" id="btn_edit_reveal_aadhaar" onclick="toggleEditAadhaarReveal()" title="Reveal/Hide Aadhaar">
+                                                <i class="bi bi-eye"></i>
+                                            </button>
+                                        </div>
+                                        <small class="text-white-50">Masked for privacy. Stored securely and never exposed in logs.</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ========================================== -->
+                        <!-- TAB 2: CONTACT & FAMILY                    -->
+                        <!-- ========================================== -->
+                        <div class="tab-pane fade" id="tab-edit-contact" role="tabpanel">
+                            <div class="modal-section-card mb-4">
+                                <div class="modal-section-title"><i class="bi bi-telephone-outbound-fill"></i> Student Contact Channels</div>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Student Phone Number <span class="text-danger">*</span></label>
+                                        <input type="tel" id="edit_mobile" name="mobile" class="form-control" required placeholder="10-digit Mobile" maxlength="10">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">WhatsApp Number</label>
+                                        <input type="tel" id="edit_whatsapp" name="whatsapp" class="form-control" placeholder="10-digit WhatsApp" maxlength="10">
+                                        <div class="form-check mt-2">
+                                            <input class="form-check-input" type="checkbox" id="chk_same_phone">
+                                            <label class="form-check-label small text-white-50" for="chk_same_phone">WhatsApp is the same as student phone</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Official College Email</label>
+                                        <input type="email" id="edit_email" name="email" class="form-control" placeholder="student@hitech.ac.in">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="modal-section-card">
+                                <div class="modal-section-title"><i class="bi bi-people-fill"></i> Family & Guardian Information</div>
+                                <div class="row g-3">
+                                    <!-- Father Details -->
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Father's Full Name</label>
+                                        <input type="text" id="edit_father_name" name="father_name" class="form-control" placeholder="Father Name">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Father's Occupation</label>
+                                        <input type="text" id="edit_father_occupation" name="father_occupation" class="form-control" placeholder="Occupation / Business">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Father's Mobile</label>
+                                        <input type="tel" id="edit_father_mobile" name="father_mobile" class="form-control" placeholder="10-digit mobile" maxlength="10">
+                                    </div>
+
+                                    <div class="col-12"><hr class="my-1 border-secondary"></div>
+
+                                    <!-- Mother Details -->
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Mother's Full Name</label>
+                                        <input type="text" id="edit_mother_name" name="mother_name" class="form-control" placeholder="Mother Name">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Mother's Occupation</label>
+                                        <input type="text" id="edit_mother_occupation" name="mother_occupation" class="form-control" placeholder="Occupation / Homemaker">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Mother's Mobile</label>
+                                        <input type="tel" id="edit_mother_mobile" name="mother_mobile" class="form-control" placeholder="10-digit mobile" maxlength="10">
+                                    </div>
+
+                                    <div class="col-12"><hr class="my-1 border-secondary"></div>
+
+                                    <!-- Guardian Details -->
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Guardian Full Name</label>
+                                        <input type="text" id="edit_guardian_name" name="guardian_name" class="form-control" placeholder="Guardian Name (Optional)">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Guardian Relationship</label>
+                                        <input type="text" id="edit_guardian_relation" name="guardian_relation" class="form-control" placeholder="e.g. Uncle / Grandparent">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Guardian Mobile</label>
+                                        <input type="tel" id="edit_guardian_mobile" name="guardian_mobile" class="form-control" placeholder="10-digit mobile" maxlength="10">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ========================================== -->
+                        <!-- TAB 3: ADDRESSES                           -->
+                        <!-- ========================================== -->
+                        <div class="tab-pane fade" id="tab-edit-address" role="tabpanel">
+                            <!-- Communication Address -->
+                            <div class="modal-section-card mb-4">
+                                <div class="modal-section-title"><i class="bi bi-envelope-open-fill text-warning"></i> Communication Address</div>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Address Line 1 (Door / Building No)</label>
+                                        <input type="text" id="edit_comm_door" name="comm_door" class="form-control comm-addr-input" placeholder="e.g. 12/4B">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Address Line 2 (Street / Road)</label>
+                                        <input type="text" id="edit_comm_street" name="comm_street" class="form-control comm-addr-input" placeholder="Street Name, Main Road">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Address Line 3 (Area / Colony / Village)</label>
+                                        <input type="text" id="edit_comm_area" name="comm_area" class="form-control comm-addr-input" placeholder="Area / Village">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">City / Taluk</label>
+                                        <input type="text" id="edit_comm_city" name="comm_city" class="form-control comm-addr-input" placeholder="City or Taluk">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">District</label>
+                                        <input type="text" id="edit_comm_district" name="comm_district" class="form-control comm-addr-input" placeholder="District">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small fw-bold text-warning">State</label>
+                                        <input type="text" id="edit_comm_state" name="comm_state" class="form-control comm-addr-input">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small fw-bold text-warning">PIN Code (6 Digits)</label>
+                                        <input type="text" id="edit_comm_pincode" name="comm_pincode" class="form-control comm-addr-input" placeholder="641032" maxlength="6">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Same Address Sync Checkbox -->
+                            <div class="p-3 mb-4 rounded border border-secondary bg-surface-alt">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="chk_same_address" name="same_as_comm">
+                                    <label class="form-check-label fw-bold text-white" for="chk_same_address">
+                                        Permanent address is the same as communication address
+                                    </label>
+                                </div>
+                                <small class="text-white-50 ms-4 ps-2 d-block">When enabled, communication address is automatically mirrored to permanent address.</small>
+                            </div>
+
+                            <!-- Permanent Address -->
+                            <div class="modal-section-card" id="edit_perm_address_fields">
+                                <div class="modal-section-title"><i class="bi bi-house-door-fill text-info"></i> Permanent Address</div>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Address Line 1 (Door / Building No)</label>
+                                        <input type="text" id="edit_perm_door" name="perm_door" class="form-control" placeholder="e.g. 12/4B">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Address Line 2 (Street / Road)</label>
+                                        <input type="text" id="edit_perm_street" name="perm_street" class="form-control" placeholder="Street Name, Main Road">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Address Line 3 (Area / Colony / Village)</label>
+                                        <input type="text" id="edit_perm_area" name="perm_area" class="form-control" placeholder="Area / Village">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">City / Taluk</label>
+                                        <input type="text" id="edit_perm_city" name="perm_city" class="form-control" placeholder="City or Taluk">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">District</label>
+                                        <input type="text" id="edit_perm_district" name="perm_district" class="form-control" placeholder="District">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small fw-bold text-warning">State</label>
+                                        <input type="text" id="edit_perm_state" name="perm_state" class="form-control">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small fw-bold text-warning">PIN Code (6 Digits)</label>
+                                        <input type="text" id="edit_perm_pincode" name="perm_pincode" class="form-control" placeholder="641032" maxlength="6">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ========================================== -->
+                        <!-- TAB 4: ACADEMIC & ADMISSION                -->
+                        <!-- ========================================== -->
+                        <div class="tab-pane fade" id="tab-edit-academic" role="tabpanel">
+                            <div class="modal-section-card mb-4">
+                                <div class="modal-section-title"><i class="bi bi-mortarboard-fill"></i> Department & Academic Standing</div>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Department <span class="text-danger">*</span></label>
+                                        <select id="edit_department_id" name="department_id" class="form-select" required>
+                                            {% for d in departments %}
+                                                <option value="{{ d.id }}">{{ d.code }} - {{ d.name }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Degree / Programme <span class="text-danger">*</span></label>
+                                        <select id="edit_degree" name="degree" class="form-select">
+                                            <option value="">Not provided</option>
+                                            <option value="B.E.">B.E. - Bachelor of Engineering</option>
+                                            <option value="B.Tech">B.Tech - Bachelor of Technology</option>
+                                            <option value="M.E.">M.E. - Master of Engineering</option>
+                                            <option value="MBA">MBA - Master of Business Admin</option>
+                                            <option value="MCA">MCA - Master of Computer Apps</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Batch / Admission Year</label>
+                                        <input type="number" id="edit_admission_year" name="admission_year" class="form-control" min="1900" max="2100">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold text-warning">Academic Year <span class="text-danger">*</span></label>
+                                        <input type="text" id="edit_academic_year_label" name="academic_year_label" class="form-control" placeholder="e.g. 2026-2027">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold text-warning">Current Year <span class="text-danger">*</span></label>
+                                        <select id="edit_year_id" name="year_id" class="form-select" required>
+                                            {% for y in years %}<option value="{{ y.id }}">{{ y.year_name }}</option>{% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold text-warning">Current Semester</label>
+                                        <select id="edit_semester" name="semester" class="form-select">
+                                            <option value="">Not provided</option>
+                                            <option value="1">Semester 1</option>
+                                            <option value="2">Semester 2</option>
+                                            <option value="3">Semester 3</option>
+                                            <option value="4">Semester 4</option>
+                                            <option value="5">Semester 5</option>
+                                            <option value="6">Semester 6</option>
+                                            <option value="7">Semester 7</option>
+                                            <option value="8">Semester 8</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-bold text-warning">Section <span class="text-danger">*</span></label>
+                                        <select id="edit_section_id" name="section_id" class="form-select" required>
+                                            {% for s in sections %}<option value="{{ s.id }}">Section {{ s.section_name }}</option>{% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-warning">Enrollment Status <span class="text-danger">*</span></label>
+                                        <select id="edit_status" name="status" class="form-select">
+                    <option value="Active">Active</option>
+                                            <option value="Discontinued">Discontinued</option>
+                                            <option value="Graduated">Graduated</option>
+                    <option value="Transferred">Transferred</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="modal-section-card">
+                                <div class="modal-section-title"><i class="bi bi-card-checklist"></i> Admission & Institutional Credentials</div>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Admission Number</label>
+                                        <input type="text" id="edit_admission_no" name="admission_no" class="form-control" placeholder="e.g. ADM2025001">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Date of Joining College</label>
+                                        <input type="date" id="edit_admission_date" name="admission_date" class="form-control">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-bold text-warning">Admission Category</label>
+                                        <select id="edit_admission_category" name="admission_category" class="form-select">
+                                            <option value="">Not provided</option>
+                                            <option value="Regular">Regular 1st Year Entry</option>
+                                            <option value="Lateral Entry">Lateral Entry (Direct 2nd Year)</option>
+                                            <option value="Transfer">College Transfer</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-bold text-warning">College ID Card Number</label>
+                                        <input type="text" id="edit_college_id_card" name="college_id_card" class="form-control" placeholder="e.g. HIT25001">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="p-3 rounded border border-secondary bg-surface-alt h-100 d-flex flex-column justify-content-center">
+                                            <span class="small text-white-50">Related Modules Navigation:</span>
+                                            <div class="d-flex gap-2 mt-2">
+                                                <a href="{{ url_for('admin.timetables') }}" target="_blank" class="btn btn-sm btn-outline-info">
+                                                    <i class="bi bi-calendar3 me-1"></i> Manage Timetables
+                                                </a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ========================================== -->
+                        <!-- TAB 6: REVIEW & SAVE                       -->
+                        <!-- ========================================== -->
+                        <div class="tab-pane fade" id="tab-edit-review" role="tabpanel">
+                            <div id="edit_major_change_notice" class="alert alert-warning d-none mb-3">
+                                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                                <strong>Major Academic Placement Change:</strong> Modifying Department, Year, Semester, or Section will update the applied timetable for this student.
+                            </div>
+
+                            <div id="edit_no_changes_alert" class="alert alert-info py-4 text-center">
+                                <i class="bi bi-check-circle-fill fs-3 d-block text-warning mb-2"></i>
+                                <h6>No changes have been made.</h6>
+                                <p class="small text-white-50 mb-0">Modify any field in tabs 1 to 5 to preview change comparison before saving.</p>
+                            </div>
+
+                            <div id="edit_diff_table_wrapper" class="table-responsive d-none">
+                                <h6 class="text-warning fw-bold mb-3"><i class="bi bi-arrow-left-right me-2"></i>Pending Modifications Diff View</h6>
+                                <table class="table table-dark table-sm table-hover align-middle">
+                                    <thead>
+                                        <tr class="text-warning">
+                                            <th>Group</th>
+                                            <th>Field</th>
+                                            <th>Original Stored Value</th>
+                                            <th>New Edited Value</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="edit_diff_table_tbody">
+                                        <!-- Injected via JavaScript -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="modal-footer d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary" onclick="confirmCloseEditModal()">
+                    <i class="bi bi-x-circle me-1"></i> Cancel
+                </button>
+                <button type="button" id="btn_save_student_changes" class="btn btn-warning fw-bold px-4">
+                    <i class="bi bi-check2-circle me-1"></i> Save Changes
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/student-edit-modal.js') }}"></script>
 <script>
 function setFilter(type) {
     document.getElementById('filterTypeInput').value = type;
@@ -947,6 +2525,8 @@ function openStudentDetailsModal(studentId) {
             }
             currentStudentData = data;
             populateModal(data);
+            populateAdditionalProfileTabs(data);
+            loadStudentDocuments(data.student.id);
             document.getElementById('modalLoadingState').classList.add('d-none');
             document.getElementById('modalDataContent').classList.remove('d-none');
         })
@@ -989,7 +2569,7 @@ function populateModal(data) {
     
     const resBadge = document.getElementById('m_residence_badge');
     resBadge.innerText = p.residence;
-    resBadge.className = 'badge ' + (p.residence === 'Hosteller' ? 'badge-hosteller' : 'badge-dayscholar');
+    resBadge.className = 'badge ' + (p.residence === 'Hosteller' ? 'badge-hosteller' : (p.residence === 'Day Scholar' ? 'badge-dayscholar' : 'bg-secondary'));
 
     const photoEl = document.getElementById('m_profile_photo');
     const initialsEl = document.getElementById('m_profile_initials');
@@ -1010,7 +2590,7 @@ function populateModal(data) {
     kpiAtt.innerText = `${attPercentage}%`;
     kpiAtt.className = 'fw-bold mb-0 ' + (attPercentage < 75 ? 'text-danger' : 'text-info');
 
-    document.getElementById('m_kpi_cgpa').innerText = Number(st.cgpa).toFixed(2);
+    document.getElementById('m_kpi_cgpa').innerText = st.cgpa == null ? '—' : Number(st.cgpa).toFixed(2);
 
     // Action buttons
     const btnWa = document.getElementById('m_btn_whatsapp');
@@ -1025,14 +2605,28 @@ function populateModal(data) {
     }
 
     const btnMap = document.getElementById('m_btn_map');
-    if (a.map_url) {
-        btnMap.href = a.map_url;
+    const hasComm = a.communication && a.communication.full && a.communication.full !== 'Address not provided';
+    const hasPerm = a.permanent && a.permanent.full && a.permanent.full !== 'Address not provided';
+    if (hasComm || hasPerm || a.map_url) {
+        btnMap.href = 'javascript:void(0)';
         btnMap.classList.remove('disabled');
         btnMap.style.pointerEvents = 'auto';
+        btnMap.onclick = function(e) {
+            e.preventDefault();
+            if (window.HITDirectionsManager) {
+                window.HITDirectionsManager.openForStudent({
+                    studentName: st.name,
+                    registerNo: st.register_no,
+                    communication: a.communication,
+                    permanent: a.permanent
+                });
+            }
+        };
     } else {
         btnMap.href = 'javascript:void(0)';
         btnMap.classList.add('disabled');
         btnMap.style.pointerEvents = 'none';
+        btnMap.onclick = null;
     }
 
     // Tab 1: Overview
@@ -1075,12 +2669,15 @@ function populateModal(data) {
     document.getElementById('m_p_gender').innerText = p.gender;
     document.getElementById('m_p_blood_group').innerText = p.blood_group;
     document.getElementById('m_p_community').innerText = p.community;
+    document.getElementById('m_p_caste').innerText = p.caste || 'Not provided';
+    document.getElementById('m_p_cutoff').innerText = p.cut_off_mark == null ? 'Not provided' : `${p.cut_off_mark}%`;
     document.getElementById('m_p_quota').innerText = p.quota;
     document.getElementById('m_p_residence').innerText = p.residence;
     document.getElementById('m_p_hostel').innerText = p.hostel_name;
     document.getElementById('m_p_room').innerText = p.room_no;
     document.getElementById('m_p_native').innerText = p.native_place;
     document.getElementById('m_p_aadhaar').innerText = p.aadhaar_masked;
+    document.getElementById('m_p_pan').innerText = p.pan_masked || 'Not provided';
     document.getElementById('iconAadhaarInner').className = 'bi bi-eye me-1';
     document.getElementById('textAadhaarInner').innerText = 'Reveal Aadhaar';
 
@@ -1247,7 +2844,7 @@ function populateModal(data) {
                             <span class="badge ${badgeClass}">${sem.status}</span>
                         </div>
                         <div class="mb-3 small">
-                            <span class="text-white-50 d-block">Academic Year: ${sem.academic_year || '2025-2026'}</span>
+                            <span class="text-white-50 d-block">Academic Year: ${sem.academic_year || 'Not provided'}</span>
                             ${isPub ? `<span class="text-white d-block">GPA: <strong class="text-gold">${sem.gpa || '-'}</strong> &bull; Status: <strong class="text-success">${sem.result_status || 'PASS'}</strong></span>
                                        <span class="text-white-50 d-block">Published: ${sem.published_date || 'Issued'}</span>` : 
                                       '<span class="text-white-50 d-block">Grade card pending evaluation.</span>'}
@@ -1260,6 +2857,292 @@ function populateModal(data) {
         });
     }
 }
+
+function loadStudentDocuments(studentId) {
+    const container = document.getElementById('m_documents_container');
+    const combined = document.getElementById('m_documents_combined');
+    if (!container) return;
+    container.replaceChildren();
+    const empty = document.createElement('div');
+    empty.className = 'col-12 text-white-50 small';
+    empty.textContent = 'Loading documents…';
+    container.appendChild(empty);
+    fetch(`/documents/student/${encodeURIComponent(studentId)}`)
+        .then(response => response.json().then(data => ({response, data})))
+        .then(({response, data}) => {
+            if (!response.ok || !data.success) throw new Error(data.message || 'Could not load documents.');
+            container.replaceChildren();
+            if (!data.documents.length) {
+                empty.textContent = 'No certificates or documents have been uploaded.';
+                container.appendChild(empty);
+            }
+            data.documents.forEach(doc => {
+                const col = document.createElement('div');
+                col.className = 'col-sm-6 col-xl-4';
+                const card = document.createElement('div');
+                card.className = 'h-100 rounded border border-secondary bg-dark p-3 d-flex flex-column';
+                const title = document.createElement('div');
+                title.className = 'fw-bold text-white text-break';
+                title.textContent = doc.name || 'Document';
+                const meta = document.createElement('div');
+                meta.className = 'small text-white-50 mt-2 mb-3';
+                const dateText = doc.upload_date ? new Date(doc.upload_date).toLocaleDateString() : 'Date unavailable';
+                const sizeText = doc.file_size ? `${(doc.file_size / 1024).toFixed(0)} KB` : '';
+                meta.textContent = `${doc.category || 'Other Documents'} · ${doc.file_format || 'FILE'} · ${dateText}${sizeText ? ` · ${sizeText}` : ''}`;
+                const actions = document.createElement('div');
+                actions.className = 'd-flex flex-wrap gap-2 mt-auto';
+                [[doc.view_url, 'Preview', 'outline-info'], [doc.download_url, 'Download', 'outline-warning'], [doc.pdf_url, 'PDF', 'outline-light']].forEach(([href, label, style]) => {
+                    const link = document.createElement('a');
+                    link.className = `btn btn-sm btn-${style}`;
+                    link.href = href;
+                    link.textContent = label;
+                    if (label === 'Preview') { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+                    actions.appendChild(link);
+                });
+                card.append(title, meta, actions);
+                col.appendChild(card);
+                container.appendChild(col);
+            });
+            if (combined) {
+                combined.disabled = data.documents.length === 0;
+                combined.onclick = () => { window.location.href = `/documents/student/${encodeURIComponent(studentId)}/combined.pdf`; };
+            }
+        })
+        .catch(error => {
+            container.replaceChildren();
+            const message = document.createElement('div');
+            message.className = 'col-12 text-danger small';
+            message.textContent = error.message || 'Could not load documents.';
+            container.appendChild(message);
+        });
+}
+
+function uploadStudentDocument(event) {
+    event.preventDefault();
+    if (!lastLoadedStudentId) return;
+    const form = event.currentTarget;
+    const submit = document.getElementById('m_document_upload_submit');
+    const status = document.getElementById('m_document_upload_status');
+    const progressWrap = document.getElementById('m_document_upload_progress_wrap');
+    const progressBar = document.getElementById('m_document_upload_progress');
+    const formData = new FormData(form);
+    const file = formData.get('file');
+    if (!file || !file.size) { status.textContent = 'Choose a file first.'; status.className = 'small text-danger'; return; }
+    if (file.size > 16 * 1024 * 1024) { status.textContent = 'File exceeds the 16 MB limit.'; status.className = 'small text-danger'; return; }
+
+    submit.disabled = true;
+    status.textContent = 'Uploading…';
+    status.className = 'small text-white-50';
+    progressWrap.classList.remove('d-none');
+    let attempt = 0;
+    const send = () => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `/documents/student/${encodeURIComponent(lastLoadedStudentId)}/upload`);
+        xhr.setRequestHeader('X-CSRFToken', document.querySelector('meta[name="csrf-token"]')?.content || '');
+        xhr.upload.onprogress = event => {
+            if (!event.lengthComputable) return;
+            const percent = Math.round((event.loaded / event.total) * 100);
+            progressBar.style.width = `${percent}%`;
+            progressBar.textContent = `${percent}%`;
+        };
+        xhr.onload = () => {
+            let result = {};
+            try { result = JSON.parse(xhr.responseText); } catch (_) {}
+            if (xhr.status >= 200 && xhr.status < 300 && result.success) {
+                status.textContent = result.message || 'Document uploaded.';
+                status.className = 'small text-success';
+                form.reset();
+                form.elements.category.value = 'Other Documents';
+                loadStudentDocuments(lastLoadedStudentId);
+                submit.disabled = false;
+                return;
+            }
+            if (attempt < 1 && xhr.status >= 500) { attempt += 1; status.textContent = 'Retrying upload…'; send(); return; }
+            status.textContent = result.message || 'Upload failed. Check the file and try again.';
+            status.className = 'small text-danger';
+            submit.disabled = false;
+        };
+        xhr.onerror = () => {
+            if (attempt < 1) { attempt += 1; status.textContent = 'Connection interrupted. Retrying…'; send(); return; }
+            status.textContent = 'Upload failed because the connection was interrupted. You can retry.';
+            status.className = 'small text-danger';
+            submit.disabled = false;
+        };
+        xhr.send(formData);
+    };
+    send();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const uploadForm = document.getElementById('m_document_upload_form');
+    if (uploadForm) uploadForm.addEventListener('submit', uploadStudentDocument);
+});
+
+function populateAdditionalProfileTabs(data) {
+    const family = data.family || {};
+    const parentContainer = document.getElementById('m_parent_details');
+    if (parentContainer) {
+        parentContainer.replaceChildren();
+        [
+            ['Father', family.father_name, family.father_qualification, family.father_occupation, family.father_organization, family.father_annual_income, family.father_mobile, family.father_whatsapp, family.father_email],
+            ['Mother', family.mother_name, family.mother_qualification, family.mother_occupation, family.mother_organization, family.mother_annual_income, family.mother_mobile, family.mother_whatsapp, family.mother_email],
+            ['Guardian', family.guardian_name, family.guardian_qualification, family.guardian_occupation, family.guardian_organization, family.guardian_annual_income, family.guardian_mobile, null, family.guardian_email]
+        ].forEach(([label, name, qualification, occupation, organization, income, mobile, whatsapp, email]) => {
+            const col = document.createElement('div'); col.className = 'col-md-4';
+            const card = document.createElement('div'); card.className = 'p-3 rounded border border-secondary bg-dark h-100';
+            const heading = document.createElement('h6'); heading.className = 'text-warning fw-bold';
+            heading.textContent = `${label}${family.primary_guardian === label.toLowerCase() ? ' · Primary' : ''}`;
+            card.appendChild(heading);
+            [[name, 'Name'], [qualification, 'Qualification'], [occupation, 'Occupation'], [organization, 'Organization'], [income, 'Annual income'], [mobile, 'Mobile'], [email, 'Email']].forEach(([value, title]) => {
+                if (!value) return;
+                const line = document.createElement('div'); line.className = 'small text-white-50 mb-1'; line.textContent = `${title}: ${value}`; card.appendChild(line);
+            });
+            if (mobile) { const call = document.createElement('a'); call.className = 'btn btn-sm btn-outline-info me-2 mt-2'; call.href = `tel:${String(mobile).replace(/[^+\d]/g, '')}`; call.textContent = 'Call'; card.appendChild(call); }
+            if (whatsapp) { const chat = document.createElement('a'); chat.className = 'btn btn-sm btn-outline-success mt-2'; chat.href = `https://wa.me/${String(whatsapp).replace(/\D/g, '')}`; chat.target = '_blank'; chat.rel = 'noopener noreferrer'; chat.textContent = 'WhatsApp'; card.appendChild(chat); }
+            col.appendChild(card); parentContainer.appendChild(col);
+        });
+    }
+
+    const qualifications = document.getElementById('m_qualifications_tbody');
+    if (qualifications) {
+        qualifications.replaceChildren();
+        (data.qualifications || []).forEach(row => {
+            const tr = document.createElement('tr');
+            [row.level, row.subject_group, [row.institution, row.board].filter(Boolean).join(' / '), row.medium, row.percentage == null ? '' : `${row.percentage}%`, row.year].forEach(value => { const td = document.createElement('td'); td.textContent = value || '—'; tr.appendChild(td); });
+            qualifications.appendChild(tr);
+        });
+        if (!qualifications.children.length) qualifications.innerHTML = '<tr><td colspan="6" class="text-white-50">No qualification records.</td></tr>';
+    }
+
+    const goal = data.goals || {};
+    const goalForm = document.getElementById('m_goal_form');
+    if (goalForm) Object.keys(goal).forEach(key => { if (goalForm.elements[key]) goalForm.elements[key].value = goal[key] ?? ''; });
+    const residence = data.residence || {};
+    const residenceForm = document.getElementById('m_residence_form');
+    if (residenceForm) {
+        residenceForm.elements.student_type.value = data.personal?.residence === 'Not provided' ? '' : (data.personal?.residence || '');
+        ['stay_with', 'residential_address', 'mode_of_transport', 'boarding_point', 'hostel_block'].forEach(key => { residenceForm.elements[key].value = residence[key] || ''; });
+        residenceForm.elements.hostel_name.value = data.personal?.hostel_name === 'Not provided' ? '' : (data.personal?.hostel_name || '');
+        residenceForm.elements.room_no.value = data.personal?.room_no === 'Not provided' ? '' : (data.personal?.room_no || '');
+    }
+    const hostelHistory = document.getElementById('m_hostel_history');
+    if (hostelHistory) {
+        hostelHistory.replaceChildren();
+        const table = document.createElement('table'); table.className = 'table table-sm table-dark';
+        table.innerHTML = '<thead><tr><th>Academic Year</th><th>Hostel</th><th>Block</th><th>Room</th><th>From</th><th>To</th></tr></thead>';
+        const body = document.createElement('tbody');
+        (residence.hostel_history || []).forEach(row => {
+            const tr = document.createElement('tr');
+            [row.academic_year, row.hostel_name, row.hostel_block, row.room_no, row.start_date, row.end_date].forEach(value => { const td = document.createElement('td'); td.textContent = value || '—'; tr.appendChild(td); });
+            body.appendChild(tr);
+        });
+        if (!body.children.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 6; td.className = 'text-white-50'; td.textContent = 'No hostel history recorded.'; tr.appendChild(td); body.appendChild(tr); }
+        table.appendChild(body); hostelHistory.appendChild(table);
+    }
+
+    const subjects = document.getElementById('m_subject_results_tbody');
+    if (subjects) {
+        subjects.replaceChildren();
+        (data.subject_results || []).forEach((row, index) => {
+            const tr = document.createElement('tr');
+            [row.serial_number || index + 1, `Sem ${row.semester}`, row.subject_code, row.subject_name, row.exam_type, row.target_marks, row.internal_marks, row.marks_obtained == null ? row.ese_grade : `${row.marks_obtained}/${row.max_marks}`, row.passing_month_year].forEach(value => { const td = document.createElement('td'); td.textContent = value ?? '—'; tr.appendChild(td); });
+            subjects.appendChild(tr);
+        });
+        if (!subjects.children.length) subjects.innerHTML = '<tr><td colspan="9" class="text-white-50">No subject results recorded.</td></tr>';
+    }
+    const subjectSelect = document.getElementById('m_subject_result_subject');
+    const subjectSemester = document.getElementById('m_subject_result_semester');
+    if (subjectSelect) {
+        const catalog = data.subject_catalog || [];
+        subjectSelect.replaceChildren();
+        const placeholder = document.createElement('option'); placeholder.value = ''; placeholder.textContent = 'Select configured subject'; subjectSelect.appendChild(placeholder);
+        catalog.forEach(row => {
+            const option = document.createElement('option'); option.value = row.id; option.dataset.semester = row.semester;
+            option.textContent = `${row.code} · ${row.name} · Sem ${row.semester}`; subjectSelect.appendChild(option);
+        });
+        if (subjectSemester) subjectSemester.onchange = () => {
+            const sem = subjectSemester.value;
+            Array.from(subjectSelect.options).forEach(option => { if (option.value) option.hidden = String(option.dataset.semester) !== String(sem); });
+            if (subjectSelect.selectedOptions[0]?.hidden) subjectSelect.value = '';
+        };
+        subjectSelect.onchange = () => { const sem = subjectSelect.selectedOptions[0]?.dataset.semester; if (sem && subjectSemester) { subjectSemester.value = sem; subjectSemester.dispatchEvent(new Event('change')); subjectSelect.value = subjectSelect.selectedOptions[0]?.value || ''; } };
+        if (subjectSemester) subjectSemester.dispatchEvent(new Event('change'));
+    }
+
+    const attendance = document.getElementById('m_attendance_tbody');
+    if (attendance) {
+        attendance.replaceChildren();
+        (data.attendance?.subjects || []).forEach(row => {
+            const tr = document.createElement('tr');
+            [row.name, `${row.present + (row.od || 0)}`, row.total, `${row.percentage}%`].forEach(value => { const td = document.createElement('td'); td.textContent = value ?? '—'; tr.appendChild(td); });
+            attendance.appendChild(tr);
+        });
+        if (!attendance.children.length) attendance.innerHTML = '<tr><td colspan="4" class="text-white-50">No attendance rows.</td></tr>';
+    }
+
+    const gpaBody = document.getElementById('m_gpa_tbody');
+    if (gpaBody) {
+        gpaBody.replaceChildren();
+        (data.semester_records || []).forEach(row => {
+            const tr = document.createElement('tr');
+            [row.semester, row.academic_year, row.attendance_percentage == null ? '—' : `${row.attendance_percentage}%`, row.gpa, row.cgpa, row.class_rank, row.result_status, row.academic_remarks].forEach(value => { const td = document.createElement('td'); td.textContent = value ?? '—'; tr.appendChild(td); });
+            gpaBody.appendChild(tr);
+        });
+        if (!gpaBody.children.length) gpaBody.innerHTML = '<tr><td colspan="8" class="text-white-50">No semester GPA records.</td></tr>';
+    }
+
+    const counselling = document.getElementById('m_counselling_history');
+    if (counselling) {
+        counselling.replaceChildren();
+        (data.counselling || []).forEach(row => {
+            const col = document.createElement('div'); col.className = 'col-md-6';
+            const card = document.createElement('div'); card.className = 'p-3 rounded border border-secondary bg-dark h-100';
+            const title = document.createElement('strong'); title.className = 'text-warning'; title.textContent = `Semester ${row.semester} · ${row.test || 'Counselling'}`; card.appendChild(title);
+            [['Reason', row.reason], ['Corrective action', row.corrective_action], ['Next test target', row.target_in_next_test], ['Acknowledged', row.signature_date], ['Tutor remarks', row.tutor_remarks]].forEach(([label, value]) => { if (!value) return; const line = document.createElement('div'); line.className = 'small text-white-50 mt-2'; line.textContent = `${label}: ${value}`; card.appendChild(line); });
+            col.appendChild(card); counselling.appendChild(col);
+        });
+        if (!counselling.children.length) { const empty = document.createElement('div'); empty.className = 'text-white-50 small'; empty.textContent = 'No counselling records.'; counselling.appendChild(empty); }
+    }
+    const semesterForm = document.getElementById('m_semester_result_form');
+    if (semesterForm) semesterForm.elements.semester.value = data.academic?.semester || '';
+}
+
+function refreshStudentDetailsAfterSave() {
+    if (!lastLoadedStudentId) return Promise.resolve();
+    return fetch(`/api/admin/students/${encodeURIComponent(lastLoadedStudentId)}/full-details`)
+        .then(response => response.json().then(data => ({response, data})))
+        .then(({response, data}) => {
+            if (!response.ok || !data.success) throw new Error(data.message || 'Saved, but the displayed record could not refresh.');
+            currentStudentData = data; populateModal(data); populateAdditionalProfileTabs(data); loadStudentDocuments(lastLoadedStudentId);
+        });
+}
+
+function bindStudentProfileForm(formId, endpointSuffix, statusId) {
+    const form = document.getElementById(formId);
+    if (!form) return;
+    form.addEventListener('submit', event => {
+        event.preventDefault();
+        const status = document.getElementById(statusId);
+        const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+        fetch(`/api/students/${encodeURIComponent(lastLoadedStudentId)}/${endpointSuffix}`, {
+            method: 'POST', body: new FormData(form), headers: {'X-CSRFToken': token}
+        }).then(response => response.json().then(data => ({response, data})))
+          .then(({response, data}) => {
+              if (!response.ok || !data.success) throw new Error(data.message || 'Save failed.');
+              status.className = 'small ms-2 text-success'; status.textContent = data.message || 'Saved.';
+              return refreshStudentDetailsAfterSave();
+          }).catch(error => { status.className = 'small ms-2 text-danger'; status.textContent = error.message || 'Save failed.'; });
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    bindStudentProfileForm('m_goal_form', 'goals', 'm_goal_status');
+    bindStudentProfileForm('m_qualification_form', 'qualifications', 'm_qualification_status');
+    bindStudentProfileForm('m_residence_form', 'residence', 'm_residence_status');
+    bindStudentProfileForm('m_semester_result_form', 'semester-results', 'm_semester_status');
+    bindStudentProfileForm('m_subject_result_form', 'subject-results', 'm_subject_result_status');
+    bindStudentProfileForm('m_counselling_form', 'counselling', 'm_counselling_status');
+});
 
 function toggleAadhaarReveal() {
     if (!currentStudentData) return;
@@ -1287,6 +3170,35 @@ function toggleAadhaarReveal() {
         document.getElementById('textAadhaarInner').innerText = 'Reveal Aadhaar';
         isAadhaarRevealed = false;
     }
+}
+
+function toggleSelectAllStudents(masterCb) {
+    document.querySelectorAll('.student-select-cb').forEach(cb => {
+        cb.checked = masterCb.checked;
+    });
+    updateBulkDeleteState();
+}
+
+function updateBulkDeleteState() {
+    const cbs = Array.from(document.querySelectorAll('.student-select-cb'));
+    const checked = cbs.filter(cb => cb.checked);
+    const countEl = document.getElementById('selectedStudentCount');
+    const btnEl = document.getElementById('bulkDeleteBtn');
+    const csvEl = document.getElementById('bulkStudentIdsCsv');
+    const masterCb = document.getElementById('selectAllStudents');
+    if (countEl) countEl.innerText = checked.length;
+    if (btnEl) btnEl.disabled = checked.length === 0;
+    if (csvEl) csvEl.value = checked.map(cb => cb.value).join(',');
+    if (masterCb && cbs.length > 0) {
+        masterCb.checked = checked.length === cbs.length;
+        masterCb.indeterminate = checked.length > 0 && checked.length < cbs.length;
+    }
+}
+
+function confirmBulkDelete() {
+    const count = document.querySelectorAll('.student-select-cb:checked').length;
+    if (count === 0) return false;
+    return confirm(`Move ${count} selected student(s) to Trash?`);
 }
 </script>
 {% endblock %}

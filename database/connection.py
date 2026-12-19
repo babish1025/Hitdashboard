@@ -1,64 +1,65 @@
-import mysql.connector
 from sqlalchemy import create_engine, text
-from config import Config
+from sqlalchemy.exc import SQLAlchemyError
+from config import Config, normalize_database_url
 from database.models import db
 
-_mysql_status_cached = None
-
-def init_mysql_database():
-    """Attempt to create the MySQL database if it does not exist and verify engine execution."""
-    global _mysql_status_cached
-    if _mysql_status_cached is not None:
-        return _mysql_status_cached
-
-    try:
-        conn = mysql.connector.connect(
-            host=Config.DB_HOST,
-            port=Config.DB_PORT,
-            user=Config.DB_USER,
-            password=Config.DB_PASSWORD,
-            connect_timeout=1
-        )
-        cursor = conn.cursor()
-        cursor.execute(f"CREATE DATABASE IF NOT EXISTS {Config.DB_NAME} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;")
-        conn.commit()
-        cursor.close()
-        conn.close()
-
-        # Test SQLAlchemy engine execution & schema query
-        engine = create_engine(Config.MYSQL_URI, connect_args={'connect_timeout': 1})
-        with engine.connect() as test_conn:
-            test_conn.execute(text("SELECT 1"))
-            test_conn.execute(text("DESCRIBE roles"))
-
-        print(f"[Database] MySQL Database '{Config.DB_NAME}' verified on {Config.DB_HOST}:{Config.DB_PORT}.")
-        _mysql_status_cached = True
-        return True
-    except Exception as e:
-        print(f"[Database Warning] MySQL connection unavailable on {Config.DB_HOST}:{Config.DB_PORT} ({e}). Using SQLite fallback.")
-        _mysql_status_cached = False
-        return False
 
 def setup_db(app):
-    """Initialize database connection with MySQL primary target and SQLite fallback."""
+    """Configure the database, using an isolated in-memory SQLite database for tests."""
     if app.config.get('TESTING'):
-        if not app.config.get('SQLALCHEMY_DATABASE_URI'):
-            app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///:memory:'
+        test_uri = app.config.get('TEST_DATABASE_URI') or 'sqlite:///:memory:'
+        app.config['SQLALCHEMY_DATABASE_URI'] = test_uri
+        app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {}
         app.config['DB_ENGINE_TYPE'] = 'SQLite Memory (Testing)'
-    else:
-        mysql_ready = False
+        db.init_app(app)
+        return app
+
+    target_uri = normalize_database_url(
+        app.config.get('SQLALCHEMY_DATABASE_URI') or Config.SQLALCHEMY_DATABASE_URI
+    )
+    if target_uri.startswith('postgresql'):
+        engine_options = {
+            'pool_pre_ping': True,
+            'pool_recycle': 300,
+            'connect_args': {
+                'connect_timeout': 10,
+                'keepalives': 1,
+                'keepalives_idle': 30,
+                'keepalives_interval': 10,
+                'keepalives_count': 5,
+            },
+        }
+        probe_engine = create_engine(target_uri, **engine_options)
         try:
-            mysql_ready = init_mysql_database()
-        except Exception:
-            mysql_ready = False
+            with probe_engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+        except SQLAlchemyError as exc:
+            probe_engine.dispose()
+            if not app.config.get('SQLITE_FALLBACK_ON_DB_ERROR', True):
+                raise RuntimeError(
+                    "PostgreSQL is unavailable. Check DATABASE_URL and network/DNS settings, "
+                    "or enable SQLITE_FALLBACK_ON_DB_ERROR for local development."
+                ) from exc
 
-        if mysql_ready:
-            app.config['SQLALCHEMY_DATABASE_URI'] = Config.MYSQL_URI
-            app.config['DB_ENGINE_TYPE'] = 'MySQL'
-        else:
-            app.config['SQLALCHEMY_DATABASE_URI'] = Config.SQLITE_URI
+            target_uri = app.config.get('SQLITE_FALLBACK_URI') or Config.SQLITE_URI
+            app.config['SQLALCHEMY_DATABASE_URI'] = target_uri
+            app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {}
             app.config['DB_ENGINE_TYPE'] = 'SQLite Fallback'
-            print(f"[Database] Using SQLite Fallback database at {Config.SQLITE_URI}")
+            print(
+                "[Database Warning] PostgreSQL connection failed. Check DATABASE_URL and "
+                "network/DNS settings. Using local SQLite; changes will not sync to Neon."
+            )
+        else:
+            probe_engine.dispose()
+            app.config['SQLALCHEMY_DATABASE_URI'] = target_uri
+            app.config['SQLALCHEMY_ENGINE_OPTIONS'] = engine_options
+            app.config['DB_ENGINE_TYPE'] = 'PostgreSQL (Neon)'
+            print("[Database] PostgreSQL (Neon) connection verified successfully.")
 
-    db.init_app(app)
+        db.init_app(app)
+    else:
+        app.config['SQLALCHEMY_DATABASE_URI'] = target_uri
+        app.config['DB_ENGINE_TYPE'] = 'SQLite'
+        db.init_app(app)
+
     return app

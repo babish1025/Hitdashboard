@@ -1,4 +1,4 @@
-﻿from datetime import datetime
+from datetime import datetime
 from database.models import db, CollegeLocation
 from middleware.audit import log_action
 

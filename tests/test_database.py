@@ -8,7 +8,7 @@ from database.models import db, Role, User, Department, Student, Faculty, Year, 
 
 class TestDatabaseModels(unittest.TestCase):
     def setUp(self):
-        self.app = create_app()
+        self.app = create_app({'TESTING': True})
         self.app.config['TESTING'] = True
         self.app_context = self.app.app_context()
         self.app_context.push()

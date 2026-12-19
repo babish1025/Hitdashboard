@@ -1,8 +1,15 @@
 import os
-from flask import Flask,render_template, request, jsonify
+import sys
+from flask import Flask, render_template, request, jsonify
+from flask_migrate import Migrate
+from flask_wtf.csrf import CSRFProtect
 from config import Config
+from database.models import db
 from database.connection import setup_db
 from database.init_db import seed_database
+
+migrate = Migrate()
+csrf = CSRFProtect()
 
 # Import Blueprints
 from routes.auth import auth_bp
@@ -18,9 +25,13 @@ def create_app(config_override=None):
     app.config.from_object(Config)
     if config_override:
         app.config.update(config_override)
+    if app.config.get('TESTING') and 'WTF_CSRF_ENABLED' not in (config_override or {}):
+        app.config['WTF_CSRF_ENABLED'] = False
 
-    # Setup database with MySQL primary target and SQLite fallback
+    # Setup database with PostgreSQL (Neon) primary target
     app = setup_db(app)
+    migrate.init_app(app, db)
+    csrf.init_app(app)
 
     # Register Blueprints
     app.register_blueprint(auth_bp)
@@ -37,7 +48,10 @@ def create_app(config_override=None):
 
     return app
 
-app = create_app()
+if os.environ.get('FLASK_TESTING') == '1' or 'unittest' in sys.modules:
+    app = create_app({'TESTING': True})
+else:
+    app = create_app()
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))

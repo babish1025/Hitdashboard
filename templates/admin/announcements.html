@@ -1,0 +1,596 @@
+{% extends "base.html" %}
+
+{% block title %}Announcements Management - Admin{% endblock %}
+
+{% block content %}
+<!-- =========================================================
+     PAGE HEADER
+     ========================================================= -->
+<div class="row mb-4">
+    <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="fw-bold text-warning mb-1"><i class="bi bi-megaphone-fill me-2"></i> Announcements & Notices</h2>
+            <p class="text-white-50 mb-0">Create, manage, and broadcast official circulars, exam alerts &amp; college notices</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-gold fw-bold" data-bs-toggle="modal" data-bs-target="#createAnnouncementModal">
+                <i class="bi bi-plus-circle-fill me-1"></i> New Announcement
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- =========================================================
+     KPI SUMMARY CARDS
+     ========================================================= -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="glass-card kpi-card blue p-3 text-center">
+            <span class="kpi-label"><i class="bi bi-megaphone me-1"></i> Total</span>
+            <div class="kpi-value text-white">{{ stats.total }}</div>
+            <small class="text-white-50">All Announcements</small>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="glass-card kpi-card red p-3 text-center">
+            <span class="kpi-label"><i class="bi bi-exclamation-triangle me-1"></i> Urgent</span>
+            <div class="kpi-value text-danger">{{ stats.urgent }}</div>
+            <small class="text-white-50">High Priority Alerts</small>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="glass-card kpi-card gold p-3 text-center">
+            <span class="kpi-label"><i class="bi bi-building me-1"></i> College-Wide</span>
+            <div class="kpi-value text-warning">{{ stats.college_wide }}</div>
+            <small class="text-white-50">Broadcast to All</small>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="glass-card kpi-card green p-3 text-center">
+            <span class="kpi-label"><i class="bi bi-calendar-week me-1"></i> This Week</span>
+            <div class="kpi-value text-success">{{ stats.this_week }}</div>
+            <small class="text-white-50">Recent Notices</small>
+        </div>
+    </div>
+</div>
+
+<!-- =========================================================
+     FILTER BAR
+     ========================================================= -->
+<div class="glass-card p-3 mb-4">
+    <form method="GET" action="{{ url_for('admin.announcements') }}" class="row g-2 align-items-end">
+        <div class="col-12 col-md-3">
+            <label class="form-label text-white-50 small mb-1"><i class="bi bi-search me-1"></i> Search</label>
+            <input type="text" name="search" class="form-control form-control-sm" 
+                   placeholder="Search title or message..." value="{{ filters.search or '' }}"
+                   style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;">
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label text-white-50 small mb-1">Priority</label>
+            <select name="priority" class="form-select form-select-sm" style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;">
+                <option value="">All Priorities</option>
+                <option value="Urgent" {% if filters.priority == 'Urgent' %}selected{% endif %}>🔴 Urgent</option>
+                <option value="Important" {% if filters.priority == 'Important' %}selected{% endif %}>🟡 Important</option>
+                <option value="Normal" {% if filters.priority == 'Normal' %}selected{% endif %}>🟢 Normal</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label text-white-50 small mb-1">Category</label>
+            <select name="category" class="form-select form-select-sm" style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;">
+                <option value="">All Categories</option>
+                {% for cat in ['College', 'Department', 'Exam', 'Attendance', 'Timetable', 'Scholarship', 'Event', 'Holiday', 'General'] %}
+                <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label text-white-50 small mb-1">Department</label>
+            <select name="dept_id" class="form-select form-select-sm" style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;">
+                <option value="">All Departments</option>
+                <option value="0" {% if filters.dept_id == '0' %}selected{% endif %}>College-Wide</option>
+                {% for d in departments %}
+                <option value="{{ d.id }}" {% if filters.dept_id == d.id|string %}selected{% endif %}>{{ d.code }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-warning fw-bold flex-grow-1">
+                    <i class="bi bi-funnel-fill me-1"></i> Filter
+                </button>
+                <a href="{{ url_for('admin.announcements') }}" class="btn btn-sm btn-outline-secondary text-white">
+                    <i class="bi bi-x-circle me-1"></i> Clear
+                </a>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- =========================================================
+     ANNOUNCEMENTS TABLE
+     ========================================================= -->
+<div class="glass-card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold text-warning mb-0">
+            <i class="bi bi-list-ul me-2"></i> Announcements List
+        </h5>
+        <small class="text-white-50">Showing <strong class="text-white">{{ announcements|length }}</strong> of <strong class="text-white">{{ stats.total }}</strong> entries</small>
+    </div>
+
+    {% if announcements %}
+    <div class="table-responsive">
+        <table class="table table-custom align-middle mb-0">
+            <thead>
+                <tr>
+                    <th style="width:40px;">#</th>
+                    <th>Title &amp; Message</th>
+                    <th>Priority</th>
+                    <th>Category</th>
+                    <th>Target Audience</th>
+                    <th>Posted By</th>
+                    <th>Date</th>
+                    <th style="min-width:130px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ann in announcements %}
+                <tr>
+                    <td class="text-white-50">{{ loop.index }}</td>
+                    <td>
+                        <strong class="text-white d-block">{{ ann.title }}</strong>
+                        <small class="text-white-50">{{ ann.message[:80] }}{% if ann.message|length > 80 %}…{% endif %}</small>
+                        {% if ann.attachment_name %}
+                        <small class="text-info d-block mt-1"><i class="bi bi-paperclip me-1"></i>{{ ann.attachment_name }}</small>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if ann.priority == 'Urgent' %}
+                            <span class="badge bg-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i>Urgent</span>
+                        {% elif ann.priority == 'Important' %}
+                            <span class="badge bg-warning text-dark"><i class="bi bi-exclamation-circle-fill me-1"></i>Important</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Normal</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge bg-dark border border-secondary text-white">{{ ann.category }}</span>
+                    </td>
+                    <td>
+                        {% if not ann.department_id and not ann.year_id and not ann.section_id %}
+                            <span class="badge bg-info text-dark fw-bold"><i class="bi bi-broadcast me-1"></i>College-Wide</span>
+                        {% else %}
+                            <span class="badge bg-dark border border-secondary text-white">
+                                {% if ann.department_id %}
+                                    {{ ann.department.code if ann.department else 'Dept' }}
+                                {% endif %}
+                                {% if ann.year_id %} · {{ ann.year.year_name if ann.year else 'Year' }}{% endif %}
+                                {% if ann.section_id %} Sec {{ ann.section.section_name if ann.section else '' }}{% endif %}
+                            </span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="text-white-50 small">
+                            {% if ann.faculty %}
+                                <i class="bi bi-person-fill me-1"></i>{{ ann.faculty.name }}
+                            {% else %}
+                                <i class="bi bi-shield-fill text-warning me-1"></i><span class="text-warning">Admin</span>
+                            {% endif %}
+                        </span>
+                    </td>
+                    <td>
+                        <small class="text-white-50">{{ ann.created_at.strftime('%d %b %Y') }}</small>
+                        <small class="text-white-50 d-block">{{ ann.created_at.strftime('%I:%M %p') }}</small>
+                    </td>
+                    <td>
+                        <div class="d-flex gap-1 flex-wrap">
+                            <!-- View Button -->
+                            <button class="btn btn-sm btn-outline-info py-1 px-2 view-ann-btn"
+                                    data-id="{{ ann.id }}"
+                                    data-title="{{ ann.title }}"
+                                    data-message="{{ ann.message }}"
+                                    data-priority="{{ ann.priority }}"
+                                    data-category="{{ ann.category }}"
+                                    data-dept="{{ ann.department.name if ann.department else 'All Departments' }}"
+                                    data-year="{{ ann.year.year_name if ann.year else 'All Years' }}"
+                                    data-section="{{ 'Section ' + ann.section.section_name if ann.section else 'All Sections' }}"
+                                    data-faculty="{{ ann.faculty.name if ann.faculty else 'Admin' }}"
+                                    data-date="{{ ann.created_at.strftime('%d %B %Y, %I:%M %p') }}"
+                                    title="View Full Announcement"
+                                    data-bs-toggle="modal" data-bs-target="#viewAnnouncementModal">
+                                <i class="bi bi-eye-fill"></i>
+                            </button>
+                            <!-- Edit Button -->
+                            <button class="btn btn-sm btn-outline-warning py-1 px-2 edit-ann-btn"
+                                    data-id="{{ ann.id }}"
+                                    data-title="{{ ann.title }}"
+                                    data-message="{{ ann.message }}"
+                                    data-priority="{{ ann.priority }}"
+                                    data-category="{{ ann.category }}"
+                                    data-dept-id="{{ ann.department_id or '' }}"
+                                    data-year-id="{{ ann.year_id or '' }}"
+                                    data-section-id="{{ ann.section_id or '' }}"
+                                    title="Edit Announcement"
+                                    data-bs-toggle="modal" data-bs-target="#editAnnouncementModal">
+                                <i class="bi bi-pencil-fill"></i>
+                            </button>
+                            <!-- Delete Button -->
+                            <button class="btn btn-sm btn-outline-danger py-1 px-2 delete-ann-btn"
+                                    data-id="{{ ann.id }}"
+                                    data-title="{{ ann.title }}"
+                                    title="Delete Announcement"
+                                    data-bs-toggle="modal" data-bs-target="#deleteAnnouncementModal">
+                                <i class="bi bi-trash-fill"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center py-5 text-white-50">
+        <i class="bi bi-megaphone display-3 mb-3 d-block opacity-50"></i>
+        <h5>No announcements found</h5>
+        <p>Create your first announcement using the <strong class="text-warning">"New Announcement"</strong> button above.</p>
+    </div>
+    {% endif %}
+</div>
+
+
+<!-- =========================================================
+     CREATE ANNOUNCEMENT MODAL
+     ========================================================= -->
+<div class="modal fade" id="createAnnouncementModal" tabindex="-1" aria-labelledby="createAnnLabel">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content text-white border-warning" style="background: linear-gradient(135deg, #101A38 0%, #1A1035 100%);">
+            <form method="POST" action="{{ url_for('admin.create_announcement') }}" enctype="multipart/form-data">
+                <div class="modal-header border-warning">
+                    <h5 class="modal-title text-warning fw-bold" id="createAnnLabel">
+                        <i class="bi bi-megaphone-fill me-2"></i> Create New Announcement
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <!-- Title -->
+                        <div class="col-12">
+                            <label class="form-label text-warning fw-semibold">Announcement Title <span class="text-danger">*</span></label>
+                            <input type="text" name="title" class="form-control" 
+                                   placeholder="e.g. Important Exam Schedule Update - III Semester"
+                                   style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;" required>
+                        </div>
+                        <!-- Message Body -->
+                        <div class="col-12">
+                            <label class="form-label text-warning fw-semibold">Message / Notice Body <span class="text-danger">*</span></label>
+                            <textarea name="message" class="form-control" rows="4"
+                                      placeholder="Type the full announcement content here..."
+                                      style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;" required></textarea>
+                        </div>
+                        <!-- Priority & Category -->
+                        <div class="col-md-6">
+                            <label class="form-label text-warning fw-semibold">Priority Level</label>
+                            <select name="priority" class="form-select" style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;" required>
+                                <option value="Normal" selected>🟢 Normal</option>
+                                <option value="Important">🟡 Important</option>
+                                <option value="Urgent">🔴 Urgent</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-warning fw-semibold">Category</label>
+                            <select name="category" class="form-select" style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;" required>
+                                {% for cat in ['General', 'College', 'Department', 'Exam', 'Attendance', 'Timetable', 'Scholarship', 'Event', 'Holiday'] %}
+                                <option value="{{ cat }}">{{ cat }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Targeting Section -->
+                        <div class="col-12">
+                            <div class="p-3 rounded border border-secondary" style="background: rgba(30,40,70,0.5);">
+                                <div class="d-flex align-items-center mb-3">
+                                    <i class="bi bi-crosshair text-info me-2"></i>
+                                    <strong class="text-white">Target Audience</strong>
+                                    <small class="text-white-50 ms-2">(Leave all blank to broadcast college-wide)</small>
+                                </div>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label text-white-50 small">Department</label>
+                                        <select name="department_id" class="form-select form-select-sm" style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;">
+                                            <option value="">📢 All Departments (College-Wide)</option>
+                                            {% for d in departments %}
+                                            <option value="{{ d.id }}">{{ d.code }} — {{ d.name }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label text-white-50 small">Year</label>
+                                        <select name="year_id" class="form-select form-select-sm" style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;">
+                                            <option value="">All Years</option>
+                                            {% for y in years %}
+                                            <option value="{{ y.id }}">{{ y.year_name }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label text-white-50 small">Section</label>
+                                        <select name="section_id" class="form-select form-select-sm" style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;">
+                                            <option value="">All Sections</option>
+                                            {% for s in sections %}
+                                            <option value="{{ s.id }}">Section {{ s.section_name }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- File Attachment -->
+                        <div class="col-12">
+                            <label class="form-label text-warning fw-semibold">Attachment (Optional)</label>
+                            <input type="file" name="attachment" class="form-control" 
+                                   accept=".pdf,.docx,.xlsx,.jpg,.png"
+                                   style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;">
+                            <small class="text-white-50">Accepted formats: PDF, DOCX, XLSX, JPG, PNG (Max: 5MB)</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-outline-secondary text-white" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-gold fw-bold px-4">
+                        <i class="bi bi-send-fill me-1"></i> Publish Announcement
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<!-- =========================================================
+     VIEW ANNOUNCEMENT MODAL
+     ========================================================= -->
+<div class="modal fade" id="viewAnnouncementModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content text-white border-info" style="background: linear-gradient(135deg, #101A38 0%, #1A1035 100%);">
+            <div class="modal-header border-info">
+                <h5 class="modal-title text-info fw-bold">
+                    <i class="bi bi-eye-fill me-2"></i> Announcement Details
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="p-3 rounded mb-3" style="background: rgba(30,40,70,0.7);">
+                    <h5 class="text-warning fw-bold mb-2" id="viewTitle">—</h5>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <span id="viewPriorityBadge" class="badge"></span>
+                        <span id="viewCategoryBadge" class="badge bg-dark border border-secondary text-white"></span>
+                    </div>
+                    <div class="text-white mb-3" id="viewMessage" style="white-space: pre-wrap; line-height: 1.7;"></div>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <small class="text-white-50 d-block">Target Department</small>
+                        <strong class="text-white" id="viewDept">—</strong>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-white-50 d-block">Target Year &amp; Section</small>
+                        <strong class="text-white" id="viewYearSec">—</strong>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-white-50 d-block">Posted By</small>
+                        <strong class="text-warning" id="viewFaculty">—</strong>
+                    </div>
+                    <div class="col-md-6">
+                        <small class="text-white-50 d-block">Published On</small>
+                        <strong class="text-white" id="viewDate">—</strong>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-secondary">
+                <button type="button" class="btn btn-outline-secondary text-white" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- =========================================================
+     EDIT ANNOUNCEMENT MODAL
+     ========================================================= -->
+<div class="modal fade" id="editAnnouncementModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content text-white border-warning" style="background: linear-gradient(135deg, #101A38 0%, #1A1035 100%);">
+            <form method="POST" id="editAnnForm" action="">
+                <div class="modal-header border-warning">
+                    <h5 class="modal-title text-warning fw-bold">
+                        <i class="bi bi-pencil-fill me-2"></i> Edit Announcement
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label text-warning fw-semibold">Title <span class="text-danger">*</span></label>
+                            <input type="text" name="title" id="editTitle" class="form-control" 
+                                   style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label text-warning fw-semibold">Message Body <span class="text-danger">*</span></label>
+                            <textarea name="message" id="editMessage" class="form-control" rows="4"
+                                      style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;" required></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-warning fw-semibold">Priority</label>
+                            <select name="priority" id="editPriority" class="form-select" style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;">
+                                <option value="Normal">🟢 Normal</option>
+                                <option value="Important">🟡 Important</option>
+                                <option value="Urgent">🔴 Urgent</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-warning fw-semibold">Category</label>
+                            <select name="category" id="editCategory" class="form-select" style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;">
+                                {% for cat in ['General', 'College', 'Department', 'Exam', 'Attendance', 'Timetable', 'Scholarship', 'Event', 'Holiday'] %}
+                                <option value="{{ cat }}">{{ cat }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <div class="p-3 rounded border border-secondary" style="background: rgba(30,40,70,0.5);">
+                                <div class="d-flex align-items-center mb-2">
+                                    <i class="bi bi-crosshair text-info me-2"></i>
+                                    <strong class="text-white small">Target Audience</strong>
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-md-4">
+                                        <select name="department_id" id="editDeptId" class="form-select form-select-sm" style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;">
+                                            <option value="">📢 All Departments</option>
+                                            {% for d in departments %}
+                                            <option value="{{ d.id }}">{{ d.code }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <select name="year_id" id="editYearId" class="form-select form-select-sm" style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;">
+                                            <option value="">All Years</option>
+                                            {% for y in years %}
+                                            <option value="{{ y.id }}">{{ y.year_name }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <select name="section_id" id="editSectionId" class="form-select form-select-sm" style="background:#0D1420; border-color:#3A465A; color:#F3F6FC;">
+                                            <option value="">All Sections</option>
+                                            {% for s in sections %}
+                                            <option value="{{ s.id }}">Sec {{ s.section_name }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-outline-secondary text-white" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning fw-bold px-4">
+                        <i class="bi bi-save-fill me-1"></i> Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<!-- =========================================================
+     DELETE CONFIRMATION MODAL
+     ========================================================= -->
+<div class="modal fade" id="deleteAnnouncementModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content text-white border-danger" style="background: #101A38;">
+            <form method="POST" id="deleteAnnForm" action="">
+                <div class="modal-header border-danger">
+                    <h5 class="modal-title text-danger fw-bold">
+                        <i class="bi bi-trash3-fill me-2"></i> Delete Announcement
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center py-4">
+                    <i class="bi bi-exclamation-triangle-fill text-danger display-4 mb-3 d-block"></i>
+                    <p class="text-white mb-1">You are about to permanently delete:</p>
+                    <h6 class="text-warning fw-bold" id="deleteAnnTitle">—</h6>
+                    <p class="text-white-50 small mt-2">This action cannot be undone. All students who could view this announcement will no longer see it.</p>
+                </div>
+                <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-outline-secondary text-white" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger fw-bold px-4">
+                        <i class="bi bi-trash-fill me-1"></i> Delete Permanently
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// =============================================
+//  VIEW MODAL
+// =============================================
+document.querySelectorAll('.view-ann-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.getElementById('viewTitle').textContent = btn.dataset.title;
+        document.getElementById('viewMessage').textContent = btn.dataset.message;
+        document.getElementById('viewDept').textContent = btn.dataset.dept;
+        document.getElementById('viewFaculty').textContent = btn.dataset.faculty;
+        document.getElementById('viewDate').textContent = btn.dataset.date;
+
+        const yearSec = [btn.dataset.year, btn.dataset.section].filter(v => v && v !== 'All Years' && v !== 'All Sections').join(' · ');
+        document.getElementById('viewYearSec').textContent = yearSec || 'All Years & Sections';
+
+        const priorityBadge = document.getElementById('viewPriorityBadge');
+        const prio = btn.dataset.priority;
+        priorityBadge.className = 'badge';
+        if (prio === 'Urgent') {
+            priorityBadge.classList.add('bg-danger');
+            priorityBadge.textContent = '🔴 Urgent';
+        } else if (prio === 'Important') {
+            priorityBadge.classList.add('bg-warning', 'text-dark');
+            priorityBadge.textContent = '🟡 Important';
+        } else {
+            priorityBadge.classList.add('bg-secondary');
+            priorityBadge.textContent = '🟢 Normal';
+        }
+
+        document.getElementById('viewCategoryBadge').textContent = btn.dataset.category;
+    });
+});
+
+// =============================================
+//  EDIT MODAL
+// =============================================
+document.querySelectorAll('.edit-ann-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.getElementById('editAnnForm').action = `/admin/announcements/${btn.dataset.id}/edit`;
+        document.getElementById('editTitle').value = btn.dataset.title;
+        document.getElementById('editMessage').value = btn.dataset.message;
+        
+        const prioritySel = document.getElementById('editPriority');
+        for (let opt of prioritySel.options) {
+            opt.selected = (opt.value === btn.dataset.priority);
+        }
+        const catSel = document.getElementById('editCategory');
+        for (let opt of catSel.options) {
+            opt.selected = (opt.value === btn.dataset.category);
+        }
+        
+        const deptSel = document.getElementById('editDeptId');
+        for (let opt of deptSel.options) {
+            opt.selected = (opt.value === btn.dataset.deptId);
+        }
+        const yearSel = document.getElementById('editYearId');
+        for (let opt of yearSel.options) {
+            opt.selected = (opt.value === btn.dataset.yearId);
+        }
+        const secSel = document.getElementById('editSectionId');
+        for (let opt of secSel.options) {
+            opt.selected = (opt.value === btn.dataset.sectionId);
+        }
+    });
+});
+
+// =============================================
+//  DELETE MODAL
+// =============================================
+document.querySelectorAll('.delete-ann-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.getElementById('deleteAnnForm').action = `/admin/announcements/${btn.dataset.id}/delete`;
+        document.getElementById('deleteAnnTitle').textContent = btn.dataset.title;
+    });
+});
+</script>
+{% endblock %}

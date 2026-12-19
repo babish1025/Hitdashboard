@@ -1,34 +1,59 @@
 import os
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 
 load_dotenv()
 
+
+def get_college_now():
+    """Return current timezone-aware datetime in the college's configured local timezone."""
+    tz_name = os.environ.get('COLLEGE_TIMEZONE', 'Asia/Kolkata')
+    return datetime.now(ZoneInfo(tz_name))
+
+
+def get_college_today():
+    """Return current local date in the college's configured timezone."""
+    return get_college_now().date()
+
+
+def normalize_database_url(url: str) -> str:
+    """Normalize PostgreSQL URLs so SQLAlchemy uses the installed psycopg2 driver."""
+    if not url:
+        return url
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg2://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + url[len("postgresql://"):]
+    return url
+
+
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'hit-smart-academic-dashboard-secret-2026-superkey')
-    
-    # MySQL Database Settings
-    DB_HOST = os.environ.get('DB_HOST', 'localhost')
-    DB_PORT = int(os.environ.get('DB_PORT', 3307))
-    DB_USER = os.environ.get('DB_USER', 'root')
-    DB_PASSWORD = os.environ.get('DB_PASSWORD', '')
-    DB_NAME = os.environ.get('DB_NAME', 'hit_academic_db')
-    
-    # Primary MySQL Connection URI
-    MYSQL_URI = f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}?charset=utf8mb4"
-    
-    # SQLite Fallback URI for dev/testing when MySQL is offline
+    IDENTIFIER_ENCRYPTION_KEY = os.environ.get('IDENTIFIER_ENCRYPTION_KEY') or SECRET_KEY
+
+    # Use Neon when configured; otherwise keep local development self-contained.
     SQLITE_URI = "sqlite:///" + os.path.join(os.path.abspath(os.path.dirname(__file__)), 'hit_academic_db.sqlite')
-    
-    # Default to MySQL
-    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', MYSQL_URI)
+    POSTGRES_URI = os.environ.get('DATABASE_URL')
+    SQLALCHEMY_DATABASE_URI = normalize_database_url(POSTGRES_URI or SQLITE_URI)
+    SQLITE_FALLBACK_ON_DB_ERROR = os.environ.get(
+        'SQLITE_FALLBACK_ON_DB_ERROR', 'true'
+    ).strip().lower() in {'1', 'true', 'yes', 'on'}
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    
+
     # Upload settings
     UPLOAD_FOLDER = os.path.join(os.path.abspath(os.path.dirname(__file__)), 'uploads')
-    MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB max file upload
-    
+    # Multipart framing and metadata sit outside the document's 16 MB file limit.
+    MAX_CONTENT_LENGTH = 17 * 1024 * 1024
+    SUPABASE_URL = os.environ.get('SUPABASE_URL', '').rstrip('/')
+    SUPABASE_SERVICE_ROLE_KEY = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
+    SUPABASE_STUDENT_DOCUMENTS_BUCKET = os.environ.get('SUPABASE_STUDENT_DOCUMENTS_BUCKET', 'student-documents')
+
     # HITECH Branding & Metadata
     COLLEGE_NAME = "Hindusthan Institute of Technology"
     COLLEGE_SHORT = "HITECH"
     APP_NAME = "HIT Smart Academic Dashboard"
     COLLEGE_ADDRESS = "Othakkalmandapam, Coimbatore, Tamil Nadu 641032"
+    COLLEGE_TIMEZONE = os.environ.get('COLLEGE_TIMEZONE', 'Asia/Kolkata')
+    ATTENDANCE_PERIODS = 7
+    ATTENDANCE_MIN_PERCENTAGE = 75.0

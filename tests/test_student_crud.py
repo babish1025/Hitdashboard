@@ -11,7 +11,7 @@ from services.student_service import (
 
 class TestStudentCRUD(unittest.TestCase):
     def setUp(self):
-        self.app = create_app()
+        self.app = create_app({'TESTING': True})
         self.app.config['TESTING'] = True
         self.app_context = self.app.app_context()
         self.app_context.push()

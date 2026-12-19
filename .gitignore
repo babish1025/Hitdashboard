@@ -1,0 +1,4 @@
+.env
+.env.*
+!.env.example
+hit_academic_db.sqlite

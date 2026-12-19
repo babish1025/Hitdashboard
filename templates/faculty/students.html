@@ -38,9 +38,12 @@
                     {% endif %}
                 </td>
                 <td>
-                    <a href="https://wa.me/91{{ s.parents.father_whatsapp if s.parents else '9876543210' }}" target="_blank" class="btn btn-sm btn-outline-success whatsapp-click-btn">
+                    {% set parent_wa = (s.parents.father_whatsapp if s.parents and s.parents.father_whatsapp else (s.parents.mother_whatsapp if s.parents and s.parents.mother_whatsapp else None)) %}
+                    {% if parent_wa %}
+                    <a href="https://wa.me/{{ parent_wa|replace('+91', '')|replace('+', '')|replace(' ', '')|replace('-', '')|replace('(', '')|replace(')', '') }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-success whatsapp-click-btn">
                         <i class="bi bi-whatsapp me-1"></i> Chat
                     </a>
+                    {% else %}<span class="small text-white-50">Not provided</span>{% endif %}
                 </td>
                 <td>
                     <button class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#editFacStudentModal{{ s.id }}"><i class="bi bi-pencil"></i> Edit</button>

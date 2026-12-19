@@ -57,7 +57,7 @@ def get_student_marks_comprehensive(student_id):
     """
     student = Student.query.get(student_id)
     if not student:
-        return {'by_subject': [], 'all_marks': [], 'overall_percentage': 0.0, 'total_credits': 0}
+        return {'by_subject': [], 'all_marks': [], 'overall_percentage': None, 'total_credits': 0}
 
     # Fetch all subjects for this student's department, year, semester
     dept_subjects = Subject.query.filter_by(
@@ -76,7 +76,7 @@ def get_student_marks_comprehensive(student_id):
             'code': sub.code,
             'name': sub.name,
             'semester': sub.semester,
-            'credits': sub.credits or 3,
+            'credits': sub.credits,
             'ia1': None,
             'ia2': None,
             'model': None,
@@ -102,8 +102,8 @@ def get_student_marks_comprehensive(student_id):
                 'subject_id': sub.id,
                 'code': sub.code,
                 'name': sub.name,
-                'semester': m.semester or 3,
-                'credits': m.credits or 3,
+                'semester': m.semester,
+                'credits': m.credits,
                 'ia1': None,
                 'ia2': None,
                 'model': None,
@@ -147,9 +147,9 @@ def get_student_marks_comprehensive(student_id):
         total_obtained += m.marks_obtained
         total_max += m.max_marks
         if m.grade and m.grade != 'RA':
-            total_credits += (m.credits or 3)
+            total_credits += (m.credits or 0)
 
-    overall_pct = round((total_obtained / total_max) * 100, 2) if total_max > 0 else 0.0
+    overall_pct = round((total_obtained / total_max) * 100, 2) if total_max > 0 else None
 
     return {
         'by_subject': list(subject_map.values()),
@@ -163,39 +163,21 @@ def get_student_semester_results(student_id):
     Get full semester results (Semester 1 to Semester 8) with verified status.
     """
     results = SemesterResult.query.filter_by(student_id=student_id).order_by(SemesterResult.semester.asc()).all()
-    results_map = {r.semester: r for r in results}
-
     sem_list = []
-    for s_num in range(1, 9):
-        rec = results_map.get(s_num)
-        if rec:
-            sem_list.append({
-                'semester': s_num,
-                'title': f"Semester {s_num}",
-                'academic_year': rec.academic_year,
-                'gpa': rec.gpa,
-                'cgpa': rec.cgpa,
-                'total_credits': rec.total_credits,
-                'credits_earned': rec.credits_earned,
-                'result_status': rec.result_status,
-                'status': rec.status, # 'Not uploaded', 'Under verification', 'Published'
-                'published_date': rec.published_date.strftime('%d %b %Y') if rec.published_date else None,
-                'is_available': rec.status == 'Published'
-            })
-        else:
-            sem_list.append({
-                'semester': s_num,
-                'title': f"Semester {s_num}",
-                'academic_year': 'Upcoming',
-                'gpa': None,
-                'cgpa': None,
-                'total_credits': 24,
-                'credits_earned': 0,
-                'result_status': 'NOT ATTEMPTED',
-                'status': 'Not uploaded',
-                'published_date': None,
-                'is_available': False
-            })
+    for rec in results:
+        sem_list.append({
+            'semester': rec.semester,
+            'title': f"Semester {rec.semester}",
+            'academic_year': rec.academic_year or 'Not provided',
+            'gpa': rec.gpa,
+            'cgpa': rec.cgpa,
+            'total_credits': rec.total_credits,
+            'credits_earned': rec.credits_earned,
+            'result_status': rec.result_status,
+            'status': rec.status,
+            'published_date': rec.published_date.strftime('%d %b %Y') if rec.published_date else None,
+            'is_available': rec.status == 'Published'
+        })
 
     return sem_list
 

@@ -51,19 +51,15 @@ A complete, enterprise-grade, college-wide academic management dashboard built w
 
 ### 1. Prerequisites
 - Python 3.12, 3.13, or 3.14
-- MySQL 8.0 (Host: `localhost`, Port: `3307` or `3306`, User: `root`)
+- A Neon PostgreSQL database for shared/cloud data (optional for local development)
 
 ### 2. Environment Configuration
-Edit `.env` or set environment variables:
+Edit `.env` or set environment variables. Use the connection string copied from your active Neon project:
 ```env
 SECRET_KEY=hit-smart-academic-dashboard-secret-2026-superkey
-DB_HOST=localhost
-DB_PORT=3307
-DB_USER=root
-DB_PASSWORD=
-DB_NAME=hit_academic_db
+DATABASE_URL=postgresql://<user>:<password>@<active-neon-host>/<database>?sslmode=require
 ```
-*(Note: If MySQL server is temporarily offline, the system automatically runs using an isolated SQLite fallback database so the app never crashes during testing!)*
+When Neon cannot be reached, local development uses `hit_academic_db.sqlite` and prints a warning. That local data does not sync to Neon. Set `SQLITE_FALLBACK_ON_DB_ERROR=false` to make startup fail instead of using the fallback.
 
 ### 3. Install Dependencies
 ```bash
@@ -75,5 +71,17 @@ pip install -r requirements.txt
 python run.py
 ```
 Open your browser and navigate to: **`http://localhost:5000/`**
+
+### Student document storage and profile migrations
+
+Student documents are stored outside Flask's public `static` directory. To use Supabase Storage, set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and optionally `SUPABASE_STUDENT_DOCUMENTS_BUCKET` in the server environment. The application creates the configured bucket as private on first upload and serves documents through short-lived signed URLs after its role and student-scope checks. Keep the service-role key server-side only.
+
+If those Supabase variables are not configured, document uploads use the existing private `uploads/student-documents` folder. A deployed local-storage setup needs a persistent, access-restricted volume and backups.
+
+Set a stable `IDENTIFIER_ENCRYPTION_KEY` before applying migrations. It is used to encrypt Aadhaar and PAN values; keep it backed up and unchanged so stored identifiers remain readable. Existing plaintext identifiers are encrypted by the profile migration. Apply migrations before starting the updated app:
+
+```bash
+flask --app run db upgrade
+```
 
 ---

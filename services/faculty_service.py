@@ -1,4 +1,8 @@
-from datetime import datetime
+import os
+import re
+import time
+from datetime import datetime, date
+from flask import current_app
 from werkzeug.security import generate_password_hash
 from database.models import db, User, Role, Faculty, Department
 from middleware.audit import log_action
@@ -89,55 +93,184 @@ def create_faculty(data):
     log_action('CREATE_FACULTY', f"Created Faculty {faculty_id_code} ({name}) - Designation: {data.get('designation')}")
     return faculty, None
 
-def update_faculty(faculty_id, data):
+def update_faculty(faculty_id, data, photo_file=None):
+    """
+    Comprehensive update of faculty record across Personal, Professional,
+    Contact & Communication details, and Profile Photo.
+    Runs inside a single database transaction with server-side validation.
+    """
     faculty = Faculty.query.get(faculty_id)
     if not faculty:
         return False, "Faculty member not found."
 
-    faculty.name = data.get('name', faculty.name).strip()
-    faculty.email = data.get('email', faculty.email).strip()
-    faculty.mobile = data.get('mobile', faculty.mobile).strip()
-    if data.get('whatsapp'):
-        faculty.whatsapp = data.get('whatsapp').strip()
-    faculty.designation = data.get('designation', faculty.designation)
-    if data.get('department_id'):
-        faculty.department_id = int(data.get('department_id'))
-    if data.get('gender'):
-        faculty.gender = data.get('gender')
-    if data.get('blood_group'):
-        faculty.blood_group = data.get('blood_group')
-    if data.get('qualification'):
-        faculty.qualification = data.get('qualification')
-    if data.get('specialization'):
-        faculty.specialization = data.get('specialization')
-    if data.get('experience'):
-        faculty.experience = data.get('experience')
-    if data.get('address'):
-        faculty.address = data.get('address')
-    if data.get('district'):
-        faculty.district = data.get('district')
-    if data.get('state'):
-        faculty.state = data.get('state')
-    if data.get('pincode'):
-        faculty.pincode = data.get('pincode')
-    if data.get('communication_address'):
-        faculty.communication_address = data.get('communication_address')
+    try:
+        # 1. Personal Details Validation & Update
+        if 'name' in data:
+            name_val = data['name'].strip()
+            if not name_val:
+                return False, "Faculty Full Name is required."
+            faculty.name = name_val
 
-    if data.get('dob'):
-        try:
-            faculty.dob = datetime.strptime(data['dob'], '%Y-%m-%d').date()
-        except Exception:
-            pass
+        # Faculty ID is read-only: do not permit changing faculty_id_code
 
-    if data.get('joining_date'):
-        try:
-            faculty.joining_date = datetime.strptime(data['joining_date'], '%Y-%m-%d').date()
-        except Exception:
-            pass
+        if 'email' in data:
+            email_val = data['email'].strip()
+            if not email_val:
+                return False, "Email address is required."
+            if not re.match(r'^[\w\.-]+@[\w\.-]+\.\w+$', email_val):
+                return False, "Please enter a valid email address."
+            faculty.email = email_val
 
-    db.session.commit()
-    log_action('UPDATE_FACULTY', f"Updated Faculty {faculty.faculty_id_code} ({faculty.name})")
-    return True, "Faculty details updated successfully."
+        if 'mobile' in data:
+            mob_val = data['mobile'].strip()
+            if not mob_val:
+                return False, "Mobile number is required."
+            clean_mob = re.sub(r'\D', '', mob_val)
+            if len(clean_mob) < 10:
+                return False, "Please enter a valid 10-digit mobile number."
+            faculty.mobile = mob_val
+
+        if 'whatsapp' in data:
+            wa_val = data['whatsapp'].strip()
+            if wa_val:
+                clean_wa = re.sub(r'\D', '', wa_val)
+                if len(clean_wa) < 10:
+                    return False, "Please enter a valid WhatsApp / Personal number."
+                faculty.whatsapp = wa_val
+            else:
+                faculty.whatsapp = faculty.mobile
+
+        if 'gender' in data:
+            g_val = data['gender'].strip()
+            if g_val:
+                faculty.gender = g_val
+
+        if 'blood_group' in data:
+            bg_val = data['blood_group'].strip()
+            if bg_val:
+                faculty.blood_group = bg_val
+
+        if 'dob' in data and data['dob'].strip():
+            dob_str = data['dob'].strip()
+            parsed_dob = None
+            for fmt in ('%Y-%m-%d', '%d-%m-%Y'):
+                try:
+                    parsed_dob = datetime.strptime(dob_str, fmt).date()
+                    break
+                except ValueError:
+                    pass
+            if parsed_dob:
+                if parsed_dob > date.today():
+                    return False, "Date of Birth must be a valid past date."
+                faculty.dob = parsed_dob
+
+        # 2. Professional Details Validation & Update
+        if 'department_id' in data and str(data['department_id']).strip():
+            dept_id = int(data['department_id'])
+            dept = Department.query.get(dept_id)
+            if not dept:
+                return False, "Selected department does not exist."
+            faculty.department_id = dept_id
+
+        if 'designation' in data and data['designation'].strip():
+            faculty.designation = data['designation'].strip()
+
+        if 'qualification' in data:
+            faculty.qualification = data['qualification'].strip() or 'M.E., Ph.D.'
+
+        if 'specialization' in data:
+            faculty.specialization = data['specialization'].strip() or 'Computer Science'
+
+        if 'experience' in data:
+            faculty.experience = data['experience'].strip() or '8 Years'
+
+        if 'joining_date' in data and data['joining_date'].strip():
+            jd_str = data['joining_date'].strip()
+            parsed_jd = None
+            for fmt in ('%Y-%m-%d', '%d-%m-%Y'):
+                try:
+                    parsed_jd = datetime.strptime(jd_str, fmt).date()
+                    break
+                except ValueError:
+                    pass
+            if parsed_jd:
+                faculty.joining_date = parsed_jd
+
+        if 'is_active' in data:
+            st_val = str(data['is_active']).strip().lower()
+            is_act = st_val in ('1', 'true', 'active', 'on')
+            faculty.is_active = is_act
+            if faculty.user:
+                faculty.user.is_active = is_act
+
+        # 3. Contact & Communication Details
+        if 'district' in data:
+            faculty.district = data['district'].strip() or 'Coimbatore'
+
+        if 'state' in data:
+            faculty.state = data['state'].strip() or 'Tamil Nadu'
+
+        if 'pincode' in data:
+            pin_val = data['pincode'].strip()
+            if pin_val:
+                if not (pin_val.isdigit() and len(pin_val) == 6):
+                    return False, "PIN code must be exactly 6 digits."
+                faculty.pincode = pin_val
+
+        if 'communication_address' in data:
+            comm_addr = data['communication_address'].strip()
+            faculty.communication_address = comm_addr or None
+            faculty.address = comm_addr or None
+        elif 'address' in data:
+            addr = data['address'].strip()
+            faculty.address = addr or None
+            faculty.communication_address = addr or None
+
+        # 4. Profile Photo Handling
+        if data.get('remove_photo') in ('1', 'true', 'True', True):
+            if faculty.photo_path:
+                old_file = os.path.join(current_app.static_folder, faculty.photo_path)
+                faculty.photo_path = None
+                if os.path.exists(old_file):
+                    try:
+                        os.remove(old_file)
+                    except OSError:
+                        pass
+        elif photo_file and hasattr(photo_file, 'filename') and photo_file.filename != '':
+            ext = os.path.splitext(photo_file.filename)[1].lower()
+            if ext in ['.jpg', '.jpeg', '.png', '.webp']:
+                photo_file.seek(0, 2)
+                fsize = photo_file.tell()
+                photo_file.seek(0)
+                if fsize > 5 * 1024 * 1024:
+                    return False, "Profile photo exceeds 5 MB limit. Please choose a smaller image."
+
+                upload_dir = os.path.join(current_app.static_folder, 'uploads', 'profiles')
+                os.makedirs(upload_dir, exist_ok=True)
+                safe_code = faculty.faculty_id_code.replace('/', '_').replace('\\', '_').upper()
+                filename = f"faculty_{safe_code}_{int(time.time())}{ext}"
+                target_path = os.path.join(upload_dir, filename)
+                photo_file.save(target_path)
+
+                old_path = faculty.photo_path
+                faculty.photo_path = f"uploads/profiles/{filename}"
+
+                if old_path:
+                    old_abs = os.path.join(current_app.static_folder, old_path)
+                    if os.path.exists(old_abs) and old_abs != target_path:
+                        try:
+                            os.remove(old_abs)
+                        except OSError:
+                            pass
+            else:
+                return False, "Invalid image format. Allowed formats: JPG, JPEG, PNG, WEBP."
+
+        db.session.commit()
+        log_action('UPDATE_FACULTY', f"Updated Faculty {faculty.faculty_id_code} ({faculty.name})")
+        return True, "Faculty details updated successfully."
+    except Exception as e:
+        db.session.rollback()
+        return False, f"Failed to update faculty details: {str(e)}"
 
 def toggle_faculty(faculty_id):
     """Toggle faculty active/inactive status."""

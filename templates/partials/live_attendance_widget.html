@@ -1,0 +1,122 @@
+<!-- Live Attendance Monitoring Widget (Auto-Refreshed via Fetch API) -->
+<div class="glass-card p-4 mb-4" id="liveAttendanceWidget" data-dept-id="{{ live_widget_dept_id or '' }}">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h5 class="fw-bold text-warning mb-0">
+                <i class="bi bi-activity me-2 text-success"></i> Live Attendance Monitoring
+                <span class="badge bg-secondary ms-2 small" id="liveAttDateLabel">{{ live_att_stats.date_display }} ({{ live_att_stats.day_name }})</span>
+                {% if live_att_stats.is_sunday %}
+                    <span class="badge bg-warning text-dark ms-1">Sunday Holiday</span>
+                {% endif %}
+            </h5>
+            <small class="text-white-50">
+                Real-time database statistics &bull; 7-period working day &bull; Updated:
+                <span id="liveAttRefreshedAt">{{ live_att_stats.refreshed_at }}</span>
+            </small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-outline-warning" onclick="refreshLiveAttendanceStats()">
+                <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+            </button>
+            {% if live_widget_manage_url %}
+            <a href="{{ live_widget_manage_url }}" class="btn btn-sm btn-gold">
+                <i class="bi bi-sliders me-1"></i> Full Attendance Console
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-4 col-lg">
+            <div class="p-3 rounded bg-dark border border-secondary text-center h-100">
+                <small class="text-white-50 d-block text-uppercase">Total Students</small>
+                <div class="fw-bold text-white fs-3" id="liveTotalStudents">{{ live_att_stats.total_students }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg">
+            <div class="p-3 rounded bg-dark border border-success text-center h-100">
+                <small class="text-white-50 d-block text-uppercase">Present Today</small>
+                <div class="fw-bold text-success fs-3" id="livePresentStudents">{{ live_att_stats.present_students }}</div>
+                <small class="text-success fw-semibold" id="livePresentPct">{{ live_att_stats.present_percentage }}%</small>
+            </div>
+        </div>
+        <div class="col-6 col-md-4 col-lg">
+            <div class="p-3 rounded bg-dark border border-danger text-center h-100">
+                <small class="text-white-50 d-block text-uppercase">Absent Today</small>
+                <div class="fw-bold text-danger fs-3" id="liveAbsentStudents">{{ live_att_stats.absent_students }}</div>
+                <small class="text-danger fw-semibold" id="liveAbsentPct">{{ live_att_stats.absent_percentage }}%</small>
+            </div>
+        </div>
+        <div class="col-6 col-md-6 col-lg">
+            <div class="p-3 rounded bg-dark border border-info text-center h-100">
+                <small class="text-white-50 d-block text-uppercase">Sessions Completed</small>
+                <div class="fw-bold text-info fs-3" id="liveSessionsCompleted">{{ live_att_stats.sessions_completed }}</div>
+                <small class="text-white-50">Recorded today</small>
+            </div>
+        </div>
+        <div class="col-12 col-md-6 col-lg">
+            <div class="p-3 rounded bg-dark border border-warning text-center h-100">
+                <small class="text-white-50 d-block text-uppercase">Sessions Pending</small>
+                <div class="fw-bold text-warning fs-3" id="liveSessionsPending">{{ live_att_stats.sessions_pending }}</div>
+                <small class="text-white-50">Of {{ live_att_stats.expected_sessions }} expected</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Period 1 to 7 Status Strip -->
+    <div class="row g-2" id="livePeriodStrip">
+        {% for p in live_att_stats.period_breakdown %}
+        <div class="col-6 col-sm-4 col-md">
+            <div class="p-2 rounded bg-dark border {% if p.status == 'Completed' %}border-success{% elif p.status == 'Holiday' %}border-secondary{% else %}border-warning{% endif %} text-center">
+                <div class="fw-bold text-white small">Period {{ p.period }}</div>
+                <span class="badge {% if p.status == 'Completed' %}bg-success{% elif p.status == 'Holiday' %}bg-secondary{% else %}bg-warning text-dark{% endif %} my-1">{{ p.status }}</span>
+                <div class="small text-white-50">P: {{ p.present }} | A: {{ p.absent }}</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+async function refreshLiveAttendanceStats() {
+    var widget = document.getElementById('liveAttendanceWidget');
+    if (!widget) return;
+    var deptId = widget.getAttribute('data-dept-id');
+    var url = '/api/attendance/live-stats' + (deptId ? ('?department_id=' + encodeURIComponent(deptId)) : '');
+    try {
+        var res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+        if (!res.ok) return;
+        var data = await res.json();
+        if (!data || !data.success) return;
+
+        document.getElementById('liveTotalStudents').textContent = data.total_students;
+        document.getElementById('livePresentStudents').textContent = data.present_students;
+        document.getElementById('livePresentPct').textContent = data.present_percentage + '%';
+        document.getElementById('liveAbsentStudents').textContent = data.absent_students;
+        document.getElementById('liveAbsentPct').textContent = data.absent_percentage + '%';
+        document.getElementById('liveSessionsCompleted').textContent = data.sessions_completed;
+        document.getElementById('liveSessionsPending').textContent = data.sessions_pending;
+        document.getElementById('liveAttRefreshedAt').textContent = data.refreshed_at || '';
+
+        var strip = document.getElementById('livePeriodStrip');
+        if (strip && Array.isArray(data.period_breakdown)) {
+            strip.innerHTML = data.period_breakdown.map(function(p) {
+                var borderCls = p.status === 'Completed' ? 'border-success' : (p.status === 'Holiday' ? 'border-secondary' : 'border-warning');
+                var badgeCls = p.status === 'Completed' ? 'bg-success' : (p.status === 'Holiday' ? 'bg-secondary' : 'bg-warning text-dark');
+                return '<div class="col-6 col-sm-4 col-md">' +
+                    '<div class="p-2 rounded bg-dark border ' + borderCls + ' text-center">' +
+                    '<div class="fw-bold text-white small">Period ' + p.period + '</div>' +
+                    '<span class="badge ' + badgeCls + ' my-1">' + p.status + '</span>' +
+                    '<div class="small text-white-50">P: ' + p.present + ' | A: ' + p.absent + '</div>' +
+                    '</div></div>';
+            }).join('');
+        }
+    } catch (e) {
+        // Silent retry on next interval
+    }
+}
+if (!window.__liveAttTimerStarted) {
+    window.__liveAttTimerStarted = true;
+    setInterval(refreshLiveAttendanceStats, 15000);
+}
+</script>

@@ -1,6 +1,7 @@
 import unittest
 import os
 import sys
+import io
 import pandas as pd
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
@@ -11,8 +12,9 @@ from services.student_service import permanently_delete_student
 
 class TestBulkImport(unittest.TestCase):
     def setUp(self):
-        self.app = create_app()
+        self.app = create_app({'TESTING': True})
         self.app.config['TESTING'] = True
+        self.client = self.app.test_client()
         self.app_context = self.app.app_context()
         self.app_context.push()
         self.temp_files = []
@@ -90,6 +92,64 @@ Val1,Val2
         st = Student.query.filter_by(register_no='25XLSX001').first()
         self.assertIsNotNone(st)
         permanently_delete_student(st.id)
+
+    def test_complete_fields_and_academic_fallback(self):
+        csv_content = """SNO,REG NO,STUDENT NAME,AADHAR NO,STUDENT  D O B,GENDER,QUOTA,Blood group,COMMUNITY,DAY/HOS,WHATS APP NO,PER  NO,FATHER NAME,F MOB NO,MOTHER  NAME,M  MOB NO,ADDRESS  LINE NO 1,ADDRESS  LINE NO  2,ADDRESS  LINE 3,ADDRESS LINE 4,ADDRESS LINE 5,PINCODE,Attn %,cgpa
+1,25COMP001,Complete Student,123456789012,2005-06-15,Female,Government,B+,BC,Hosteller,9876502001,9876502002,Father User,9876502003,Mother User,9876502004,Line 1,Line 2,Line 3,Line 4,Line 5,641032,91.5,8.25
+"""
+        csv_path = 'temp_test_complete.csv'
+        with open(csv_path, 'w') as f:
+            f.write(csv_content)
+        self.temp_files.append(csv_path)
+
+        summary, err = process_student_import_file(csv_path, academic_defaults={
+            'department': 'CSE', 'year': '2', 'section': 'A'
+        })
+        self.assertIsNone(err)
+        self.assertEqual(summary['valid_count'], 1)
+        record = summary['valid_records'][0]
+        self.assertEqual(record['aadhaar_no'], '123456789012')
+        self.assertEqual(record['attendance_percentage'], 91.5)
+        self.assertEqual(record['cgpa'], 8.25)
+        self.assertEqual(record['address_line_5'], 'Line 5')
+
+    def test_admin_can_download_student_import_templates(self):
+        self.client.post('/login/ADMIN', data={
+            'username': 'admin',
+            'password': 'admin123'
+        })
+
+        dashboard = self.client.get('/admin/dashboard')
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertIn(b'Create Faculty', dashboard.data)
+        self.assertIn(b'Assign HOD', dashboard.data)
+        self.assertIn(b'User Accounts', dashboard.data)
+        self.assertIn(b'Bulk Import Students', dashboard.data)
+
+        students_page = self.client.get('/admin/students')
+        self.assertEqual(students_page.status_code, 200)
+        self.assertIn(b'Bulk Import CSV / Excel', students_page.data)
+        self.assertIn(b'/admin/import-students', students_page.data)
+
+        page = self.client.get('/admin/import-students')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b'Complete Student Information Import', page.data)
+        self.assertIn(b'Download CSV Template', page.data)
+        self.assertIn(b'Download Excel Template', page.data)
+
+        csv_response = self.client.get('/admin/import-students/template/csv')
+        self.assertEqual(csv_response.status_code, 200)
+        csv_sheet = pd.read_csv(io.BytesIO(csv_response.data))
+        self.assertIn('REG NO', list(csv_sheet.columns))
+        self.assertIn('AADHAR NO', list(csv_sheet.columns))
+        self.assertIn('ATTENDANCE PERCENTAGE', list(csv_sheet.columns))
+        self.assertEqual(csv_sheet.iloc[0]['REG NO'], '25CSE101')
+
+        xlsx_response = self.client.get('/admin/import-students/template/xlsx')
+        self.assertEqual(xlsx_response.status_code, 200)
+        xlsx_sheet = pd.read_excel(io.BytesIO(xlsx_response.data))
+        self.assertEqual(list(xlsx_sheet.columns), list(csv_sheet.columns))
+        self.assertEqual(xlsx_sheet.iloc[0]['DEPARTMENT'], 'CSE')
 
 if __name__ == '__main__':
     unittest.main()

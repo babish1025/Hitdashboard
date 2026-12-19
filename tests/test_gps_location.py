@@ -9,7 +9,7 @@ from services.location_service import get_college_location, update_college_locat
 
 class TestGPSLocationAndPermissions(unittest.TestCase):
     def setUp(self):
-        self.app = create_app()
+        self.app = create_app({'TESTING': True})
         self.app.config['TESTING'] = True
         self.client = self.app.test_client()
         self.app_context = self.app.app_context()

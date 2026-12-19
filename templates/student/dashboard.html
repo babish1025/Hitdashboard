@@ -40,7 +40,7 @@
             
             <p class="text-white-50 mb-2 small">
                 <strong class="text-warning">{{ student.department.name }}</strong> ({{ student.department.code }}) &bull; 
-                {{ student.year.year_name }} &bull; Section {{ student.section.section_name }} &bull; Semester {{ student.semester or 3 }} &bull; Batch {{ batch_str }}
+                {{ student.year.year_name }} &bull; Section {{ student.section.section_name }} &bull; Semester {{ student.semester or 'Not set' }} &bull; Batch {{ batch_str }}
             </p>
 
             <div class="d-flex flex-wrap gap-2">
@@ -48,7 +48,7 @@
                     <i class="bi bi-calendar3 me-1 text-warning"></i> DOB: {{ student.dob.strftime('%d %b %Y') if student.dob else '-' }}
                 </span>
                 <span class="badge bg-dark border border-secondary">
-                    <i class="bi bi-award-fill me-1 text-info"></i> CGPA: <strong class="text-white">{{ student.cgpa }}</strong>
+                    <i class="bi bi-award-fill me-1 text-info"></i> CGPA: <strong class="text-white">{{ student.cgpa if student.cgpa is not none else 'Not recorded' }}</strong>
                 </span>
                 <span class="badge {% if att_overall.status == 'CRITICAL' %}bg-danger{% elif att_overall.status == 'WARNING' %}bg-warning text-dark{% else %}bg-success{% endif %}">
                     <i class="bi bi-clock-history me-1"></i> Attendance: <strong>{{ att_overall.percentage }}%</strong>
@@ -58,16 +58,18 @@
 
         <!-- Quick Top Action Buttons -->
         <div class="col-md-12 col-lg-3 text-lg-end d-flex flex-wrap gap-2 justify-content-lg-end">
-            {% if comm_addr %}
-                <a href="https://www.google.com/maps/dir/?api=1&origin=Hindusthan+Institute+of+Technology+Coimbatore&destination={{ comm_addr|urlencode }}" 
-                   target="_blank" id="getDirectionsBtn" class="btn btn-outline-info btn-sm">
-                    <i class="bi bi-geo-alt-fill me-1"></i> Map Route
-                </a>
+            {% if comm_addr or perm_addr %}
+                <button type="button" id="getDirectionsBtn" class="btn btn-outline-info btn-sm" onclick="openStudentDirections()">
+                    <i class="bi bi-geo-alt-fill me-1"></i> Directions Route
+                </button>
             {% endif %}
-            <a href="https://wa.me/91{{ student.parents.father_whatsapp if student.parents and student.parents.father_whatsapp else (student.mobile or '9876543210') }}" 
-               target="_blank" class="btn btn-outline-success btn-sm whatsapp-click-btn">
+            {% set parent_wa = (student.parents.father_whatsapp if student.parents and student.parents.father_whatsapp else (student.parents.mother_whatsapp if student.parents and student.parents.mother_whatsapp else None)) %}
+            {% if parent_wa %}
+            <a href="https://wa.me/{{ parent_wa|replace('+', '')|replace(' ', '')|replace('-', '') }}" 
+               target="_blank" rel="noopener noreferrer" class="btn btn-outline-success btn-sm whatsapp-click-btn">
                 <i class="bi bi-whatsapp me-1"></i> Parent Chat
             </a>
+            {% endif %}
             <button class="btn btn-gold btn-sm" data-bs-toggle="modal" data-bs-target="#leaveModal">
                 <i class="bi bi-pencil-square me-1"></i> Apply Leave
             </button>
@@ -90,7 +92,7 @@
     <div class="col-6 col-md-4 col-lg-3">
         <div class="glass-card kpi-card gold p-3 text-center h-100">
             <span class="kpi-label"><i class="bi bi-stars me-1"></i> Cumulative CGPA</span>
-            <div class="kpi-value text-gold">{{ quick_stats.cgpa }}</div>
+            <div class="kpi-value text-gold">{{ quick_stats.cgpa if quick_stats.cgpa is not none else 'Not recorded' }}</div>
             <small class="text-white-50">Scale of 10.0</small>
         </div>
     </div>
@@ -158,7 +160,7 @@
         <div class="d-flex align-items-center gap-2 mt-2 mt-sm-0">
             <span class="badge bg-dark border border-warning text-white p-2">
                 <i class="bi bi-shield-lock-fill text-warning me-1"></i> Aadhaar: 
-                <span id="aadhaarDisplay" class="fw-bold text-gold">XXXX-XXXX-{{ student.aadhaar_no[-4:] if student.aadhaar_no else '1234' }}</span>
+                <span id="aadhaarDisplay" class="fw-bold text-gold">{% if student.aadhaar_no %}XXXX-XXXX-{{ student.aadhaar_no[-4:] }}{% else %}Not provided{% endif %}</span>
             </span>
             <button id="revealAadhaarBtn" data-student-id="{{ student.id }}" class="btn btn-sm btn-outline-warning">
                 <i class="bi bi-eye-fill"></i> Reveal
@@ -209,23 +211,23 @@
                 </div>
                 <div class="col-sm-6 col-md-3">
                     <small class="text-white-50 d-block">Gender & Blood Group</small>
-                    <strong class="text-white">{{ student.gender }} &bull; {{ student.blood_group }}</strong>
+                    <strong class="text-white">{{ student.gender or 'Not provided' }} &bull; {{ student.blood_group or 'Not provided' }}</strong>
                 </div>
                 <div class="col-sm-6 col-md-3">
                     <small class="text-white-50 d-block">Community</small>
-                    <strong class="text-white">{{ student.community or 'BC' }}</strong>
+                    <strong class="text-white">{{ student.community or 'Not provided' }}</strong>
                 </div>
                 <div class="col-sm-6 col-md-3">
                     <small class="text-white-50 d-block">Admission Quota</small>
-                    <strong class="text-white">{{ student.quota }}</strong>
+                    <strong class="text-white">{{ student.quota or 'Not provided' }}</strong>
                 </div>
                 <div class="col-sm-6 col-md-3">
                     <small class="text-white-50 d-block">Residence Type</small>
-                    <strong class="text-white">{{ student.student_type }}</strong>
+                    <strong class="text-white">{{ student.student_type or 'Not provided' }}</strong>
                 </div>
                 <div class="col-sm-6 col-md-3">
                     <small class="text-white-50 d-block">Hostel / Room</small>
-                    <strong class="text-white">{{ student.hostel_name or 'Day Scholar' }} {% if student.room_no %}(Room: {{ student.room_no }}){% endif %}</strong>
+                    <strong class="text-white">{% if student.hostel_name %}{{ student.hostel_name }}{% elif student.student_type == 'Day Scholar' %}Not applicable{% else %}Not provided{% endif %} {% if student.room_no %}(Room: {{ student.room_no }}){% endif %}</strong>
                 </div>
             </div>
         </div>
@@ -235,15 +237,15 @@
             <div class="row g-3">
                 <div class="col-sm-6 col-md-4">
                     <small class="text-white-50 d-block">Student Contact Number</small>
-                    <strong class="text-white">{{ student.mobile or student.parents.father_mobile if student.parents else '-' }}</strong>
+                    <strong class="text-white">{{ student.mobile or 'Not provided' }}</strong>
                 </div>
                 <div class="col-sm-6 col-md-4">
                     <small class="text-white-50 d-block">Parent WhatsApp Number</small>
-                    <strong class="text-success"><i class="bi bi-whatsapp me-1"></i> +91 {{ student.parents.father_whatsapp if student.parents else '9876543210' }}</strong>
+                    <strong class="text-success"><i class="bi bi-whatsapp me-1"></i> {{ (student.parents.father_whatsapp if student.parents and student.parents.father_whatsapp else (student.parents.mother_whatsapp if student.parents and student.parents.mother_whatsapp else 'Not provided')) }}</strong>
                 </div>
                 <div class="col-sm-6 col-md-4">
                     <small class="text-white-50 d-block">Official Email</small>
-                    <strong class="text-white">{{ student.email or (student.register_no|lower ~ '@hit.edu.in') }}</strong>
+                    <strong class="text-white">{{ student.email or 'Not provided' }}</strong>
                 </div>
                 <div class="col-md-6">
                     <small class="text-white-50 d-block">Communication Address</small>
@@ -295,7 +297,7 @@
                 </div>
                 <div class="col-sm-6 col-md-3">
                     <small class="text-white-50 d-block">Degree & Programme</small>
-                    <strong class="text-white">{{ student.degree or 'B.E.' }}</strong>
+                    <strong class="text-white">{{ student.degree or 'Not provided' }}</strong>
                 </div>
                 <div class="col-sm-6 col-md-3">
                     <small class="text-white-50 d-block">Batch & Academic Year</small>
@@ -303,7 +305,7 @@
                 </div>
                 <div class="col-sm-6 col-md-3">
                     <small class="text-white-50 d-block">Year & Semester & Section</small>
-                    <strong class="text-white">{{ student.year.year_name }} &bull; Sem {{ student.semester or 3 }} &bull; Sec {{ student.section.section_name }}</strong>
+                    <strong class="text-white">{{ student.year.year_name }} &bull; Sem {{ student.semester or 'Not set' }} &bull; Sec {{ student.section.section_name }}</strong>
                 </div>
                 <div class="col-sm-6 col-md-3">
                     <small class="text-white-50 d-block">Admission Number</small>
@@ -311,15 +313,15 @@
                 </div>
                 <div class="col-sm-6 col-md-3">
                     <small class="text-white-50 d-block">Date of Joining College</small>
-                    <strong class="text-white">{{ student.admission_date.strftime('%d-%m-%Y') if student.admission_date else '01-06-2025' }}</strong>
+                    <strong class="text-white">{{ student.admission_date.strftime('%d-%m-%Y') if student.admission_date else 'Not provided' }}</strong>
                 </div>
                 <div class="col-sm-6 col-md-3">
                     <small class="text-white-50 d-block">Admission Category</small>
-                    <strong class="text-white">{{ student.admission_category or 'Regular' }}</strong>
+                    <strong class="text-white">{{ student.admission_category or 'Not provided' }}</strong>
                 </div>
                 <div class="col-sm-6 col-md-3">
                     <small class="text-white-50 d-block">College ID Card</small>
-                    <strong class="text-gold">{{ student.college_id_card or ('HIT-ID-' ~ student.register_no) }}</strong>
+                    <strong class="text-gold">{{ student.college_id_card or 'Not provided' }}</strong>
                 </div>
             </div>
         </div>
@@ -329,6 +331,24 @@
 <!-- =========================================================
      4. ATTENDANCE SECTION & SUBJECT BREAKDOWN
      ========================================================= -->
+<div class="glass-card p-3 mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="small text-white-50">
+            <strong class="text-gold">{{ student.register_no }}</strong> &bull;
+            <strong class="text-white">{{ student.name }}</strong> &bull;
+            {{ student.department.code }} &bull;
+            {{ batch_str }} &bull;
+            Semester {{ student.semester or 'Not set' }} &bull;
+            Section {{ student.section.section_name }}
+        </div>
+        <div class="d-flex flex-wrap gap-2 small">
+            <span class="badge bg-success">Attended Periods: {{ att_overall.attended if att_overall.attended is defined else (att_overall.present + att_overall.od) }}</span>
+            <span class="badge bg-danger">Absent Periods: {{ att_overall.absent }}</span>
+            <span class="badge bg-secondary">Recorded Periods: {{ att_overall.total }}</span>
+        </div>
+    </div>
+</div>
+
 <div class="row g-4 mb-4">
     <!-- Overall Gauge Card -->
     <div class="col-lg-4">
@@ -339,19 +359,19 @@
                     <h1 class="display-3 fw-bold mb-0 {% if att_overall.status == 'CRITICAL' %}text-danger{% elif att_overall.status == 'WARNING' %}text-warning{% else %}text-success{% endif %}">
                         {{ att_overall.percentage }}%
                     </h1>
-                    <small class="text-white-50">Overall Standing</small>
+                    <small class="text-white-50">Overall Standing (Sundays Excluded)</small>
                 </div>
 
                 <div class="row g-2 text-center mb-3">
                     <div class="col-6">
                         <div class="p-2 rounded bg-dark border border-secondary">
-                            <small class="text-white-50 d-block">Present Days</small>
+                            <small class="text-white-50 d-block">Attended Periods</small>
                             <strong class="text-success fs-5">{{ att_overall.present }}</strong>
                         </div>
                     </div>
                     <div class="col-6">
                         <div class="p-2 rounded bg-dark border border-secondary">
-                            <small class="text-white-50 d-block">Absent Days</small>
+                            <small class="text-white-50 d-block">Absent Periods</small>
                             <strong class="text-danger fs-5">{{ att_overall.absent }}</strong>
                         </div>
                     </div>
@@ -363,7 +383,7 @@
                     </div>
                     <div class="col-6">
                         <div class="p-2 rounded bg-dark border border-secondary">
-                            <small class="text-white-50 d-block">Total Working</small>
+                            <small class="text-white-50 d-block">Total Recorded</small>
                             <strong class="text-white fs-5">{{ att_overall.total }}</strong>
                         </div>
                     </div>
@@ -375,7 +395,7 @@
             {% elif att_overall.status == 'WARNING' %}
                 <div class="alert alert-warning mb-0 py-2 small fw-bold"><i class="bi bi-exclamation-circle-fill me-1"></i> WARNING: Attendance below 75% requirement!</div>
             {% else %}
-                <div class="alert alert-success mb-0 py-2 small fw-bold"><i class="bi bi-check-circle-fill me-1"></i> Good Standing (>= 75%)</div>
+                <div class="alert alert-success mb-0 py-2 small fw-bold"><i class="bi bi-check-circle-fill me-1"></i> Good Standing (&ge; 75%)</div>
             {% endif %}
         </div>
     </div>
@@ -389,7 +409,7 @@
                     <thead>
                         <tr>
                             <th>Subject</th>
-                            <th>Attended / Total</th>
+                            <th>Attended / Recorded</th>
                             <th style="min-width: 140px;">Progress</th>
                             <th>Percentage</th>
                             <th>Status</th>
@@ -431,6 +451,61 @@
                 </table>
             </div>
         </div>
+    </div>
+</div>
+
+<!-- Detailed Period-Wise Attendance History (Read-Only) -->
+<div class="glass-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h5 class="fw-bold text-warning mb-0"><i class="bi bi-clock-history me-2"></i> Detailed Date &amp; Period-Wise Attendance History</h5>
+        <form method="GET" action="{{ url_for('student.dashboard') }}" class="d-flex flex-wrap gap-2 align-items-center">
+            <select name="att_subject_id" class="form-select form-select-sm bg-dark text-white border-warning" style="width: auto;">
+                <option value="">All Subjects</option>
+                {% for s in student_subjects %}
+                <option value="{{ s.id }}" {% if att_filters and att_filters.subject_id == s.id %}selected{% endif %}>{{ s.code }} - {{ s.name }}</option>
+                {% endfor %}
+            </select>
+            <input type="date" name="att_from_date" class="form-control form-control-sm bg-dark text-white border-warning" style="width: auto;" value="{{ att_filters.from_date if att_filters else '' }}">
+            <input type="date" name="att_to_date" class="form-control form-control-sm bg-dark text-white border-warning" style="width: auto;" value="{{ att_filters.to_date if att_filters else '' }}">
+            <button type="submit" class="btn btn-sm btn-gold">Filter</button>
+            <a href="{{ url_for('student.dashboard') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+        </form>
+    </div>
+    <div class="table-responsive" style="max-height: 320px; overflow-y: auto;">
+        <table class="table table-custom align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Subject</th>
+                    <th>Period</th>
+                    <th>Faculty</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in att_full_history %}
+                <tr>
+                    <td><span class="badge bg-dark border border-secondary text-white">{{ h.date }}</span></td>
+                    <td><strong class="text-white">{{ h.subject_name }}</strong> <small class="text-gold">({{ h.subject_code }})</small></td>
+                    <td><span class="badge bg-info text-dark">Period {{ h.period_number }}</span></td>
+                    <td class="small text-white-50">{{ h.faculty_name }}</td>
+                    <td>
+                        {% if h.status == 'PRESENT' %}
+                            <span class="badge bg-success">Present</span>
+                        {% elif h.status == 'OD' %}
+                            <span class="badge bg-info text-dark">OD</span>
+                        {% else %}
+                            <span class="badge bg-danger">Absent</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="text-center text-white-50 py-3">No recorded attendance sessions match the filter.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
 </div>
 
@@ -561,7 +636,7 @@
         </h5>
         <div class="d-flex gap-2">
             <span class="badge bg-dark border border-secondary text-white">Credits Earned: {{ marks_data.total_credits }}</span>
-            <span class="badge bg-info text-dark fw-bold">Average: {{ marks_data.overall_percentage }}%</span>
+            <span class="badge bg-info text-dark fw-bold">{% if marks_data.overall_percentage is not none %}Average: {{ marks_data.overall_percentage }}%{% else %}No marks recorded{% endif %}</span>
         </div>
     </div>
 
@@ -683,6 +758,8 @@
                 {% endif %}
             </div>
         </div>
+        {% else %}
+        <div class="col-12 text-white-50 small">No semester result records are on file.</div>
         {% endfor %}
     </div>
 </div>
@@ -860,6 +937,36 @@
     </div>
 </div>
 
+<section class="glass-card p-4 mb-4" aria-labelledby="studentAcademicProfileHeading">
+    <div class="mb-3">
+        <h4 class="fw-bold text-white mb-1" id="studentAcademicProfileHeading"><i class="bi bi-person-vcard text-warning me-2"></i>My Student Information Book</h4>
+        <p class="small text-white-50 mb-0">Your family contacts, addresses, qualifications, goals, residence, academic results and counselling history.</p>
+    </div>
+    <div class="row g-3">
+        <div class="col-12"><h6 class="text-warning fw-bold">Parent &amp; Guardian</h6><div id="studentFamilyDetails" class="row g-3"><div class="col-12 small text-white-50">Loading profile…</div></div></div>
+        <div class="col-lg-6"><div class="p-3 rounded border border-secondary h-100"><h6 class="text-warning fw-bold">Permanent Address</h6><div class="small text-white-50" id="studentPermanentAddress">Loading…</div></div></div>
+        <div class="col-lg-6"><div class="p-3 rounded border border-secondary h-100"><h6 class="text-warning fw-bold">Communication Address</h6><div class="small text-white-50" id="studentCommunicationAddress">Loading…</div></div></div>
+        <div class="col-12"><div class="p-3 rounded border border-secondary"><h6 class="text-warning fw-bold">Academic Goals</h6><div id="studentGoalsDetails" class="row g-2 small text-white-50"><div class="col-12">Loading…</div></div></div></div>
+        <div class="col-12"><div class="p-3 rounded border border-secondary"><h6 class="text-warning fw-bold">Previous Qualifications</h6><div class="table-responsive"><table class="table table-sm table-dark"><thead><tr><th>Qualification</th><th>Subject / Group</th><th>Institution / Board</th><th>Medium</th><th>Percentage</th><th>Year</th></tr></thead><tbody id="studentQualifications"><tr><td colspan="6" class="text-white-50">Loading…</td></tr></tbody></table></div></div></div>
+        <div class="col-12"><div class="p-3 rounded border border-secondary"><h6 class="text-warning fw-bold">Semester GPA, CGPA &amp; Rank</h6><div class="table-responsive"><table class="table table-sm table-dark"><thead><tr><th>Semester</th><th>Academic Year</th><th>Attendance</th><th>GPA</th><th>CGPA</th><th>Rank</th><th>Result</th></tr></thead><tbody id="studentSemesterProfile"><tr><td colspan="7" class="text-white-50">Loading…</td></tr></tbody></table></div></div></div>
+        <div class="col-12"><div class="p-3 rounded border border-secondary"><h6 class="text-warning fw-bold">Subject Results</h6><div class="table-responsive"><table class="table table-sm table-dark"><thead><tr><th>Semester</th><th>Subject</th><th>Assessment</th><th>Marks</th><th>Grade</th><th>Passing Month / Year</th></tr></thead><tbody id="studentSubjectResults"><tr><td colspan="6" class="text-white-50">Loading…</td></tr></tbody></table></div></div></div>
+        <div class="col-12"><div class="p-3 rounded border border-secondary"><h6 class="text-warning fw-bold">Residence &amp; Transport</h6><div id="studentResidenceDetails" class="row g-2 small text-white-50"><div class="col-12">Loading…</div></div></div></div>
+        <div class="col-12"><div class="p-3 rounded border border-secondary"><h6 class="text-warning fw-bold">Counselling History</h6><div id="studentCounsellingHistory" class="row g-3"><div class="col-12 small text-white-50">Loading…</div></div></div></div>
+    </div>
+</section>
+
+<section class="glass-card p-4 mb-4" aria-labelledby="studentDocumentsHeading">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+        <div>
+            <h4 class="fw-bold text-white mb-1" id="studentDocumentsHeading"><i class="bi bi-folder2-open text-warning me-2"></i>Certificates &amp; Documents</h4>
+            <p class="small text-white-50 mb-0">Your official certificates and uploaded student documents.</p>
+        </div>
+    </div>
+    <div id="studentDocumentsList" class="row g-3" aria-live="polite">
+        <div class="col-12 text-white-50 small">Loading your documents…</div>
+    </div>
+</section>
+
 <!-- 2. Assignment Submission Modal -->
 <div class="modal fade" id="submitAsgModal" tabindex="-1">
     <div class="modal-dialog">
@@ -922,4 +1029,186 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openStudentDirections() {
+    if (window.HITDirectionsManager) {
+        window.HITDirectionsManager.openForStudent({
+            studentName: {{ student.name|tojson }},
+            registerNo: {{ student.register_no|tojson }},
+            communication: {{ comm_dict|tojson if comm_dict else 'null' }},
+            permanent: {{ perm_dict|tojson if perm_dict else 'null' }}
+        });
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const container = document.getElementById('studentDocumentsList');
+    if (!container) return;
+    fetch('/documents/student/{{ student.id }}')
+        .then(response => response.json().then(data => ({response, data})))
+        .then(({response, data}) => {
+            if (!response.ok || !data.success) throw new Error(data.message || 'Unable to load documents.');
+            container.replaceChildren();
+            if (!data.documents.length) {
+                const empty = document.createElement('div');
+                empty.className = 'col-12 text-white-50 small';
+                empty.textContent = 'No documents are currently available.';
+                container.appendChild(empty);
+                return;
+            }
+            data.documents.forEach(doc => {
+                const col = document.createElement('div');
+                col.className = 'col-sm-6 col-lg-4';
+                const card = document.createElement('div');
+                card.className = 'p-3 rounded border border-secondary bg-dark h-100 d-flex flex-column';
+                const title = document.createElement('strong');
+                title.className = 'text-white text-break';
+                title.textContent = doc.name || 'Document';
+                const detail = document.createElement('small');
+                detail.className = 'text-white-50 my-2';
+                detail.textContent = `${doc.category || 'Other Documents'} · ${doc.file_format || 'FILE'}`;
+                const actions = document.createElement('div');
+                actions.className = 'd-flex gap-2 mt-auto';
+                const preview = document.createElement('a');
+                preview.href = doc.view_url;
+                preview.target = '_blank';
+                preview.rel = 'noopener noreferrer';
+                preview.className = 'btn btn-sm btn-outline-info';
+                preview.textContent = 'Preview';
+                const download = document.createElement('a');
+                download.href = doc.download_url;
+                download.className = 'btn btn-sm btn-outline-warning';
+                download.textContent = 'Download';
+                const pdf = document.createElement('a');
+                pdf.href = doc.pdf_url;
+                pdf.className = 'btn btn-sm btn-outline-light';
+                pdf.textContent = 'PDF';
+                actions.append(preview, download, pdf);
+                card.append(title, detail, actions);
+                col.appendChild(card);
+                container.appendChild(col);
+            });
+        })
+        .catch(error => {
+            container.replaceChildren();
+            const message = document.createElement('div');
+            message.className = 'col-12 text-danger small';
+            message.textContent = error.message || 'Unable to load documents.';
+            container.appendChild(message);
+        });
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+    const byId = id => document.getElementById(id);
+    const setMessage = (id, message) => {
+        const node = byId(id);
+        if (node) node.textContent = message;
+    };
+    const appendCell = (row, value) => {
+        const cell = document.createElement('td');
+        cell.textContent = value == null || value === '' ? '—' : String(value);
+        row.appendChild(cell);
+    };
+    const appendInfo = (parent, title, value) => {
+        if (value == null || value === '' || value === 'Not provided') return;
+        const line = document.createElement('div');
+        line.className = 'col-sm-6 col-lg-4';
+        line.textContent = `${title}: ${value}`;
+        parent.appendChild(line);
+    };
+
+    fetch('/api/student/profile')
+        .then(response => response.json().then(data => ({response, data})))
+        .then(({response, data}) => {
+            if (!response.ok || !data.success) throw new Error(data.message || 'Unable to load your profile.');
+
+            const family = byId('studentFamilyDetails');
+            family.replaceChildren();
+            const members = [
+                ['Father', data.family?.father_name, data.family?.father_qualification, data.family?.father_occupation, data.family?.father_organization, data.family?.father_annual_income, data.family?.father_mobile, data.family?.father_email],
+                ['Mother', data.family?.mother_name, data.family?.mother_qualification, data.family?.mother_occupation, data.family?.mother_organization, data.family?.mother_annual_income, data.family?.mother_mobile, data.family?.mother_email],
+                ['Guardian', data.family?.guardian_name, data.family?.guardian_qualification, data.family?.guardian_occupation, data.family?.guardian_organization, data.family?.guardian_annual_income, data.family?.guardian_mobile, data.family?.guardian_email]
+            ];
+            let familyCount = 0;
+            members.forEach(([label, name, qualification, occupation, organization, income, mobile, email]) => {
+                const values = [name, qualification, occupation, organization, income, mobile, email];
+                if (!values.some(value => value && value !== 'Not provided')) return;
+                familyCount += 1;
+                const col = document.createElement('div'); col.className = 'col-md-4';
+                const card = document.createElement('div'); card.className = 'p-3 rounded border border-secondary h-100';
+                const heading = document.createElement('strong'); heading.className = 'd-block text-white mb-2'; heading.textContent = label;
+                card.appendChild(heading);
+                [['Name', name], ['Qualification', qualification], ['Occupation', occupation], ['Organization', organization], ['Annual income', income], ['Mobile', mobile], ['Email', email]].forEach(([title, value]) => {
+                    if (!value || value === 'Not provided') return;
+                    const detail = document.createElement('div'); detail.className = 'small text-white-50'; detail.textContent = `${title}: ${value}`; card.appendChild(detail);
+                });
+                col.appendChild(card); family.appendChild(col);
+            });
+            if (!familyCount) setMessage('studentFamilyDetails', 'No parent or guardian details are on file.');
+
+            setMessage('studentPermanentAddress', data.address?.permanent?.full && data.address.permanent.full !== 'Address not provided' ? data.address.permanent.full : 'No permanent address is on file.');
+            setMessage('studentCommunicationAddress', data.address?.communication?.full && data.address.communication.full !== 'Address not provided' ? data.address.communication.full : 'No communication address is on file.');
+
+            const goals = byId('studentGoalsDetails'); goals.replaceChildren();
+            const goal = data.goals || {};
+            [['Personal goal', goal.personal_goal], ['Academic goal', goal.academic_goal], ['Target percentage', goal.target_percentage == null ? null : `${goal.target_percentage}%`], ['Target CGPA', goal.target_cgpa], ['Career objective', goal.career_objective], ['Placement goal', goal.placement_goal]].forEach(([title, value]) => appendInfo(goals, title, value));
+            if (!goals.children.length) setMessage('studentGoalsDetails', 'No academic goals are on file.');
+
+            const qualifications = byId('studentQualifications'); qualifications.replaceChildren();
+            (data.qualifications || []).forEach(item => {
+                const row = document.createElement('tr');
+                [item.level, item.subject_group, [item.institution, item.board].filter(Boolean).join(' / '), item.medium, item.percentage == null ? null : `${item.percentage}%`, item.year].forEach(value => appendCell(row, value));
+                qualifications.appendChild(row);
+            });
+            if (!qualifications.children.length) { const row = document.createElement('tr'); const cell = document.createElement('td'); cell.colSpan = 6; cell.className = 'text-white-50'; cell.textContent = 'No qualification records are on file.'; row.appendChild(cell); qualifications.appendChild(row); }
+
+            const semesters = byId('studentSemesterProfile'); semesters.replaceChildren();
+            (data.semester_records || []).forEach(item => {
+                const row = document.createElement('tr');
+                [item.semester, item.academic_year, item.attendance_percentage == null ? null : `${item.attendance_percentage}%`, item.gpa, item.cgpa, item.class_rank, item.result_status].forEach(value => appendCell(row, value));
+                semesters.appendChild(row);
+            });
+            if (!semesters.children.length) { const row = document.createElement('tr'); const cell = document.createElement('td'); cell.colSpan = 7; cell.className = 'text-white-50'; cell.textContent = 'No semester results are on file.'; row.appendChild(cell); semesters.appendChild(row); }
+
+            const subjects = byId('studentSubjectResults'); subjects.replaceChildren();
+            (data.subject_results || []).forEach(item => {
+                const row = document.createElement('tr');
+                [item.semester, [item.subject_code, item.subject_name].filter(Boolean).join(' · '), item.exam_type, item.marks_obtained == null ? null : `${item.marks_obtained} / ${item.max_marks ?? '—'}`, item.ese_grade, item.passing_month_year].forEach(value => appendCell(row, value));
+                subjects.appendChild(row);
+            });
+            if (!subjects.children.length) { const row = document.createElement('tr'); const cell = document.createElement('td'); cell.colSpan = 6; cell.className = 'text-white-50'; cell.textContent = 'No subject results are on file.'; row.appendChild(cell); subjects.appendChild(row); }
+
+            const residence = byId('studentResidenceDetails'); residence.replaceChildren();
+            appendInfo(residence, 'Residence', data.personal?.residence);
+            appendInfo(residence, 'Hostel', data.personal?.hostel_name);
+            appendInfo(residence, 'Block', data.residence?.hostel_block);
+            appendInfo(residence, 'Room', data.personal?.room_no);
+            appendInfo(residence, 'Stay with', data.residence?.stay_with);
+            appendInfo(residence, 'Residential address', data.residence?.residential_address);
+            appendInfo(residence, 'Transport', data.residence?.mode_of_transport);
+            appendInfo(residence, 'Boarding point', data.residence?.boarding_point);
+            if (!residence.children.length) setMessage('studentResidenceDetails', 'No residence or transport details are on file.');
+
+            const counselling = byId('studentCounsellingHistory'); counselling.replaceChildren();
+            (data.counselling || []).forEach(item => {
+                const col = document.createElement('div'); col.className = 'col-lg-6';
+                const card = document.createElement('div'); card.className = 'p-3 rounded border border-secondary h-100';
+                const heading = document.createElement('strong'); heading.className = 'd-block text-white mb-2'; heading.textContent = [`Semester ${item.semester}`, item.test, item.signature_date].filter(Boolean).join(' · '); card.appendChild(heading);
+                [['Reason', item.reason], ['Corrective action', item.corrective_action], ['Next test target', item.target_in_next_test], ['Tutor remarks', item.tutor_remarks]].forEach(([title, value]) => {
+                    if (!value) return;
+                    const detail = document.createElement('div'); detail.className = 'small text-white-50 mb-1'; detail.textContent = `${title}: ${value}`; card.appendChild(detail);
+                });
+                col.appendChild(card); counselling.appendChild(col);
+            });
+            if (!counselling.children.length) setMessage('studentCounsellingHistory', 'No counselling records are on file.');
+        })
+        .catch(error => {
+            ['studentFamilyDetails', 'studentGoalsDetails', 'studentResidenceDetails', 'studentCounsellingHistory'].forEach(id => setMessage(id, error.message || 'Unable to load profile.'));
+            ['studentPermanentAddress', 'studentCommunicationAddress'].forEach(id => setMessage(id, 'Unable to load profile.'));
+        });
+});
+</script>
 {% endblock %}

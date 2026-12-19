@@ -3,7 +3,10 @@ import io
 from flask import Blueprint, render_template, session, redirect, url_for, flash, request, jsonify, abort, current_app, Response, send_file
 from database.models import db, Student, Announcement, LeaveRequest, Subject, SemesterResult, StudentDocument, Assignment, StudentAssignment
 from middleware.rbac import login_required, role_required, check_student_access
-from services.attendance_service import get_student_overall_attendance_extended, get_student_subject_attendance
+from services.attendance_service import (
+    get_student_overall_attendance_extended, get_student_subject_attendance,
+    get_student_attendance_history, parse_attendance_date
+)
 from services.marks_service import get_student_marks_comprehensive, get_student_semester_results, get_available_marksheets_count
 from services.timetable_service import get_class_timetable_weekly, get_today_schedule, get_subject_timetable_details
 from services.assignment_service import get_student_assignments, get_assignment_stats, submit_student_assignment
@@ -26,12 +29,25 @@ def dashboard():
         flash('Student record not found.', 'danger')
         return redirect(url_for('auth.landing'))
 
-    # 1. Extended Attendance
+    # 1. Extended Attendance (excluding Sundays, period-wise breakdown)
+    att_subject_id = request.args.get('att_subject_id', type=int)
+    att_from_str = request.args.get('att_from_date') or ''
+    att_to_str = request.args.get('att_to_date') or ''
+    att_from_d, f_err = parse_attendance_date(att_from_str) if att_from_str else (None, None)
+    att_to_d, t_err = parse_attendance_date(att_to_str) if att_to_str else (None, None)
+
     att_data = get_student_overall_attendance_extended(student.id)
     att_overall = att_data['overall']
     att_subjects = get_student_subject_attendance(student.id)
     monthly_att = att_data['monthly_summary']
     recent_att_logs = att_data['recent_logs']
+    att_full_history = get_student_attendance_history(
+        student.id,
+        subject_id=att_subject_id,
+        from_date=None if f_err else att_from_d,
+        to_date=None if t_err else att_to_d
+    )
+    student_subjects = Subject.query.filter_by(department_id=student.department_id).order_by(Subject.code.asc()).all()
 
     # 2. Comprehensive Marks & Semester Results
     marks_data = get_student_marks_comprehensive(student.id)
@@ -58,34 +74,53 @@ def dashboard():
     ).order_by(Announcement.created_at.desc()).limit(15).all()
 
     # 7. Clean Formatted Addresses
+    comm_dict = None
+    perm_dict = None
     comm_addr = None
     perm_addr = None
-    for a in student.addresses:
-        parts = [p for p in [a.door_no, a.street, a.area, a.city, a.district, a.state] if p]
-        full_str = ", ".join(parts)
-        if a.pincode:
-            full_str += f" - {a.pincode}"
-        if a.address_type == 'COMMUNICATION':
-            comm_addr = full_str
-        elif a.address_type == 'PERMANENT':
-            perm_addr = full_str
 
-    if not comm_addr and student.native_place:
-        comm_addr = f"{student.native_place}, Tamil Nadu"
-    if not perm_addr:
-        perm_addr = comm_addr
+    for a in student.addresses:
+        address_lines = [getattr(a, f'address_line_{index}', None) for index in range(1, 6)]
+        address_lines = [line.strip() for line in address_lines if line and line.strip()]
+        parts = [p.strip() for p in [a.door_no, a.street, a.area, a.village, a.city, a.taluk, a.district] if p and p.strip()]
+        full_parts = address_lines or parts
+        if full_parts and a.state:
+            full_parts = full_parts + [a.state]
+        full_str = ", ".join(full_parts)
+        if full_parts and a.pincode:
+            full_str += f" - {a.pincode}"
+        if not full_parts:
+            full_str = 'Address not provided'
+        addr_info = {
+            'door': a.door_no or '',
+            'street': a.street or '',
+            'area': a.area or '',
+            'village': a.village or '',
+            'city': a.city or '',
+            'taluk': a.taluk or '',
+            'district': a.district or '',
+            'state': a.state or '',
+            'pincode': a.pincode or '',
+            'full': full_str
+        }
+        if a.address_type == 'COMMUNICATION':
+            comm_dict = addr_info
+            comm_addr = full_str if full_str != 'Address not provided' else None
+        elif a.address_type == 'PERMANENT':
+            perm_dict = addr_info
+            perm_addr = full_str if full_str != 'Address not provided' else None
 
     # 8. Student Batch String
-    adm_yr = student.admission_year or 2025
-    batch_str = f"{adm_yr} - {adm_yr + 4}"
+    adm_yr = student.admission_year
+    batch_str = f"{adm_yr} - {adm_yr + 4}" if adm_yr else 'Not provided'
 
     # 9. Quick KPI Stats
     quick_stats = {
-        'current_semester': f"Semester {student.semester or 3}",
-        'cgpa': student.cgpa or 8.0,
+        'current_semester': f"Semester {student.semester}" if student.semester else 'Not set',
+        'cgpa': student.cgpa,
         'attendance_percentage': att_overall['percentage'],
         'attendance_status': att_overall['status'],
-        'total_subjects': total_subjects_count or len(att_subjects) or 6,
+        'total_subjects': total_subjects_count or len(att_subjects),
         'completed_assignments': assignment_stats['completed'],
         'pending_assignments': assignment_stats['pending'],
         'available_marksheets': f"{available_marksheets_cnt} / 8",
@@ -104,6 +139,9 @@ def dashboard():
         att_subjects=att_subjects,
         monthly_att=monthly_att,
         recent_att_logs=recent_att_logs,
+        att_full_history=att_full_history,
+        student_subjects=student_subjects,
+        att_filters={'subject_id': att_subject_id, 'from_date': att_from_str, 'to_date': att_to_str},
         marks_data=marks_data,
         semester_results=semester_results,
         weekly_timetable=weekly_timetable,
@@ -113,6 +151,8 @@ def dashboard():
         announcements=announcements,
         comm_addr=comm_addr,
         perm_addr=perm_addr,
+        comm_dict=comm_dict,
+        perm_dict=perm_dict,
         leave_requests=leave_requests
     )
 

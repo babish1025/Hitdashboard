@@ -87,14 +87,17 @@
                     <a href="https://wa.me/91{{ s.parents.father_whatsapp if s.parents else '9876543210' }}" target="_blank" class="btn btn-sm btn-outline-success me-1">
                         <i class="bi bi-whatsapp"></i>
                     </a>
-                    {% if s.addresses %}
+                    {% set comm_a = namespace(val=None) %}
+                    {% set perm_a = namespace(val=None) %}
                     {% for a in s.addresses %}
-                        {% if a.address_type == 'COMMUNICATION' %}
-                        <a href="https://www.google.com/maps/dir/?api=1&origin=Hindusthan+Institute+of+Technology+Coimbatore&destination={{ (a.door_no + ' ' + a.street + ' ' + a.city)|urlencode }}" target="_blank" class="btn btn-sm btn-outline-warning">
-                            <i class="bi bi-geo-alt-fill me-1"></i> Directions
-                        </a>
-                        {% endif %}
+                        {% if a.address_type == 'COMMUNICATION' %}{% set comm_a.val = a %}{% endif %}
+                        {% if a.address_type == 'PERMANENT' %}{% set perm_a.val = a %}{% endif %}
                     {% endfor %}
+                    {% if comm_a.val or perm_a.val %}
+                    <button type="button" class="btn btn-sm btn-outline-warning" 
+                            onclick='openHodStudentDirections({{ s.name|tojson }}, {{ s.register_no|tojson }}, {{ {"door": comm_a.val.door_no, "street": comm_a.val.street, "area": comm_a.val.area, "village": comm_a.val.village, "city": comm_a.val.city, "taluk": comm_a.val.taluk, "district": comm_a.val.district, "state": comm_a.val.state, "pincode": comm_a.val.pincode}|tojson if comm_a.val else "null" }}, {{ {"door": perm_a.val.door_no, "street": perm_a.val.street, "area": perm_a.val.area, "village": perm_a.val.village, "city": perm_a.val.city, "taluk": perm_a.val.taluk, "district": perm_a.val.district, "state": perm_a.val.state, "pincode": perm_a.val.pincode}|tojson if perm_a.val else "null" }})'>
+                        <i class="bi bi-geo-alt-fill me-1"></i> Directions
+                    </button>
                     {% endif %}
                 </td>
             </tr>
@@ -106,4 +109,19 @@
         </tbody>
     </table>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openHodStudentDirections(name, reg, comm, perm) {
+    if (window.HITDirectionsManager) {
+        window.HITDirectionsManager.openForStudent({
+            studentName: name,
+            registerNo: reg,
+            communication: comm,
+            permanent: perm
+        });
+    }
+}
+</script>
 {% endblock %}
