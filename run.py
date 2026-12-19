@@ -42,9 +42,18 @@ def create_app(config_override=None):
     app.register_blueprint(api_bp)
     app.register_blueprint(documents_bp)
 
-    # Seed Database on Startup
+    # Seed Database on Startup (with retry for Neon serverless cold-start)
     with app.app_context():
-        seed_database()
+        try:
+            seed_database()
+        except Exception as exc:
+            from sqlalchemy.exc import OperationalError
+            if isinstance(exc, OperationalError):
+                db.session.remove()
+                db.engine.dispose()
+                seed_database()
+            else:
+                raise
 
     return app
 
