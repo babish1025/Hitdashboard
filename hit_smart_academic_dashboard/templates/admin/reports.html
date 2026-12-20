@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Reports Center - HIT Smart Academic Dashboard{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h3 class="fw-bold text-warning mb-1"><i class="bi bi-bar-chart-line-fill me-2"></i> Administrative Reports Center</h3>
+            <p class="text-white-50 mb-0">Generate and export real-time database reports across students, faculty, accounts, attendance, and announcements.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('admin.export_report', type=report_type, format='csv', department_id=sel_dept, year_id=sel_year, section_id=sel_sec, from_date=from_date, to_date=to_date) }}" class="btn btn-outline-info">
+                <i class="bi bi-filetype-csv me-1"></i> Export CSV
+            </a>
+            <a href="{{ url_for('admin.export_report', type=report_type, format='xlsx', department_id=sel_dept, year_id=sel_year, section_id=sel_sec, from_date=from_date, to_date=to_date) }}" class="btn btn-outline-success">
+                <i class="bi bi-file-earmark-excel me-1"></i> Export Excel (.xlsx)
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Report Selector Tabs -->
+<div class="glass-card p-3 mb-4">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        {% set report_tabs = [
+            ('dept_students', 'Department-Wise Students'),
+            ('year_students', 'Year-Wise Students'),
+            ('faculty', 'Faculty Report'),
+            ('account_status', 'Account Status Report'),
+            ('daily_attendance', 'Daily Attendance Report'),
+            ('monthly_attendance', 'Monthly Attendance Report'),
+            ('low_attendance', 'Low Attendance Report'),
+            ('announcements', 'Announcement Report')
+        ] %}
+        {% for r_key, r_lbl in report_tabs %}
+        <a href="{{ url_for('admin.reports', type=r_key, department_id=sel_dept, year_id=sel_year, section_id=sel_sec, from_date=from_date, to_date=to_date) }}"
+           class="btn btn-sm {% if report_type == r_key %}btn-gold{% else %}btn-outline-warning{% endif %}">
+            {{ r_lbl }}
+        </a>
+        {% endfor %}
+    </div>
+
+    <form method="GET" action="{{ url_for('admin.reports') }}" class="row g-2 align-items-end">
+        <input type="hidden" name="type" value="{{ report_type }}">
+        <div class="col-md-2">
+            <label class="form-label text-white-50 small mb-1">Department</label>
+            <select name="department_id" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">All Departments</option>
+                {% for d in departments %}
+                <option value="{{ d.id }}" {% if sel_dept == d.id %}selected{% endif %}>{{ d.code }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-white-50 small mb-1">Year</label>
+            <select name="year_id" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">All Years</option>
+                {% for y in years %}
+                <option value="{{ y.id }}" {% if sel_year == y.id %}selected{% endif %}>{{ y.year_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-white-50 small mb-1">Section</label>
+            <select name="section_id" class="form-select form-select-sm bg-dark text-white border-secondary">
+                <option value="">All Sections</option>
+                {% for s in sections %}
+                <option value="{{ s.id }}" {% if sel_sec == s.id %}selected{% endif %}>Sec {{ s.section_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-white-50 small mb-1">From Date</label>
+            <input type="date" name="from_date" class="form-control form-control-sm bg-dark text-white border-secondary" value="{{ from_date }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-white-50 small mb-1">To Date</label>
+            <input type="date" name="to_date" class="form-control form-control-sm bg-dark text-white border-secondary" value="{{ to_date }}">
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-sm btn-warning fw-bold w-100">Apply Filters</button>
+        </div>
+    </form>
+</div>
+
+<!-- Report Table -->
+<div class="glass-card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold text-warning mb-0">{{ report_title }}</h5>
+        <span class="badge bg-secondary">{{ rows|length }} Record(s)</span>
+    </div>
+
+    {% if rows %}
+    <div class="table-responsive">
+        <table class="table table-custom align-middle mb-0">
+            <thead>
+                <tr>
+                    {% for col in columns %}
+                    <th>{{ col }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in rows %}
+                <tr>
+                    {% for col in columns %}
+                    <td>{{ r[col] }}</td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="text-center py-4 text-white-50">
+        No records found for this report and filter selection.
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

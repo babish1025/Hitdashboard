@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Marks Hub - Faculty Portal{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12 d-flex justify-content-between align-items-center">
+        <div>
+            <h3 class="fw-bold text-warning mb-0"><i class="bi bi-journal-check me-2"></i> Marks Hub & Assessment Management</h3>
+            <p class="text-white-50 mb-0">Record and manage IA1, IA2, Assignment, Model & Semester marks</p>
+        </div>
+    </div>
+</div>
+
+<!-- Class Selection Filter -->
+<div class="glass-card p-4 mb-4">
+    <form method="GET" class="row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label text-warning">Department</label>
+            <select name="department_id" class="form-select bg-secondary text-white border-warning">
+                {% for d in departments %}<option value="{{ d.id }}" {% if sel_dept == d.id %}selected{% endif %}>{{ d.code }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-warning">Year</label>
+            <select name="year_id" class="form-select bg-secondary text-white border-warning">
+                {% for y in years %}<option value="{{ y.id }}" {% if sel_year == y.id %}selected{% endif %}>{{ y.year_name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-warning">Section</label>
+            <select name="section_id" class="form-select bg-secondary text-white border-warning">
+                {% for s in sections %}<option value="{{ s.id }}" {% if sel_sec == s.id %}selected{% endif %}>Sec {{ s.section_name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label text-warning">Subject</label>
+            <select name="subject_id" class="form-select bg-secondary text-white border-warning">
+                {% for sub in subjects %}<option value="{{ sub.id }}" {% if sel_sub == sub.id %}selected{% endif %}>{{ sub.code }} - {{ sub.name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-gold w-100"><i class="bi bi-filter me-1"></i> Load Class</button>
+        </div>
+    </form>
+</div>
+
+<!-- Marks Entry Form -->
+{% if students %}
+<div class="glass-card p-4">
+    <form method="POST">
+        <div class="row g-3 mb-4">
+            <div class="col-md-4">
+                <label class="form-label text-warning">Exam Type</label>
+                <select name="exam_type" class="form-select bg-secondary text-white border-warning">
+                    <option>IA1</option>
+                    <option>IA2</option>
+                    <option>Assignment</option>
+                    <option>Model Exam</option>
+                    <option>Semester Examination</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label text-warning">Maximum Marks</label>
+                <input type="number" name="max_marks" id="maxMarksInput" class="form-control bg-secondary text-white border-warning" value="100" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label text-warning">Semester</label>
+                <select name="semester" class="form-select bg-secondary text-white border-warning">
+                    {% for sem in range(1, 9) %}<option value="{{ sem }}" {% if sem == 3 %}selected{% endif %}>Semester {{ sem }}</option>{% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <h5 class="fw-bold text-warning mb-3">Enter Student Marks</h5>
+        <table class="table table-custom align-middle">
+            <thead>
+                <tr>
+                    <th>Register No</th>
+                    <th>Student Name</th>
+                    <th>Marks Obtained</th>
+                    <th>Validation Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for st in students %}
+                <tr>
+                    <td><span class="badge bg-warning text-dark fw-bold">{{ st.register_no }}</span></td>
+                    <td class="fw-semibold">{{ st.name }}</td>
+                    <td>
+                        <input type="number" step="0.5" min="0" name="mark_{{ st.id }}" class="form-control bg-secondary text-white border-warning mark-input" style="max-width: 150px;" placeholder="0-100">
+                    </td>
+                    <td><span class="mark-val-status text-success small"><i class="bi bi-check-circle-fill me-1"></i> Valid</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="text-end mt-4">
+            <button type="submit" class="btn btn-gold px-4 py-2"><i class="bi bi-cloud-arrow-up-fill me-1"></i> Save Class Marks</button>
+        </div>
+    </form>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const maxInput = document.getElementById('maxMarksInput');
+    const markInputs = document.querySelectorAll('.mark-input');
+
+    markInputs.forEach(input => {
+        input.addEventListener('input', function() {
+            const maxVal = parseFloat(maxInput.value) || 100;
+            const val = parseFloat(this.value);
+            const statusSpan = this.closest('tr').querySelector('.mark-val-status');
+
+            if (!isNaN(val) && val > maxVal) {
+                this.classList.add('is-invalid');
+                statusSpan.className = 'mark-val-status text-danger small';
+                statusSpan.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> Cannot exceed Max (' + maxVal + ')';
+            } else {
+                this.classList.remove('is-invalid');
+                statusSpan.className = 'mark-val-status text-success small';
+                statusSpan.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Valid';
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

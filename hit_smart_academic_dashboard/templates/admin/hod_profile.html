@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+
+{% block title %}HOD Profile - {{ hod.name }} - HIT Smart Academic Dashboard{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-12 d-flex justify-content-between align-items-center">
+        <div>
+            <h3 class="fw-bold text-white mb-1"><i class="bi bi-star-fill text-warning me-2"></i> HOD Profile</h3>
+            <p class="text-white-50 mb-0">Head of Department · {{ department.name if department else '' }} ({{ department.code if department else '' }})</p>
+        </div>
+        <div>
+            <a href="{{ url_for('admin.hods') }}" class="btn btn-outline-warning">
+                <i class="bi bi-arrow-left me-1"></i> Back to HODs Roster
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Left Column: Profile Card matching Screenshot 1 -->
+    <div class="col-lg-4">
+        <div class="profile-main-card text-center">
+            {% if hod.photo_path %}
+                <img src="{{ url_for('static', filename=hod.photo_path) }}" class="rounded-4 img-fluid mb-3 border border-secondary" style="max-height: 220px; object-fit: cover;" alt="{{ hod.name }}">
+            {% else %}
+                <div class="rounded-4 bg-light text-secondary d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 140px; height: 140px; font-size: 3.5rem; font-weight: bold;">
+                    {{ hod.name[:1]|upper }}
+                </div>
+            {% endif %}
+
+            <h4 class="fw-bold text-dark mb-1">{{ hod.name }}</h4>
+            <div class="text-secondary fw-bold mb-2">{{ hod.faculty_id_code }}</div>
+            <span class="badge bg-gold text-dark fs-6 fw-bold mb-3">
+                <i class="bi bi-shield-fill me-1"></i> HEAD OF DEPARTMENT
+            </span>
+
+            <div class="p-3 bg-light rounded-3 mb-3 text-start">
+                <div class="small text-secondary mb-1"><strong>Department:</strong> {{ department.name if department else '' }} ({{ department.code if department else '' }})</div>
+                <div class="small text-secondary mb-1"><strong>Username:</strong> {{ hod.user.username if hod.user else hod.faculty_id_code }}</div>
+                <div class="small text-secondary mb-1"><strong>Status:</strong> <span class="badge {% if hod.is_active and (not hod.user or hod.user.is_active) %}bg-success{% else %}bg-danger{% endif %}">{% if hod.is_active and (not hod.user or hod.user.is_active) %}Active HOD{% else %}Inactive{% endif %}</span></div>
+                <div class="small text-secondary mb-1"><strong>Designation:</strong> {{ hod.designation }}</div>
+                <div class="small text-secondary"><strong>Last Login:</strong> {{ hod.user.last_login.strftime('%d %b %Y, %H:%M') if hod.user and hod.user.last_login else 'Never' }}</div>
+            </div>
+
+            <div class="d-grid gap-2 mb-3">
+                <form method="POST" action="{{ url_for('admin.toggle_hod', faculty_id=hod.id) }}">
+                    <button type="submit" class="btn btn-sm {% if hod.is_active %}btn-outline-warning{% else %}btn-success{% endif %} w-100">
+                        <i class="bi {% if hod.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %} me-1"></i>
+                        {% if hod.is_active %}Deactivate Account{% else %}Activate Account{% endif %}
+                    </button>
+                </form>
+                <form method="POST" action="{{ url_for('admin.reset_hod_pass', faculty_id=hod.id) }}" onsubmit="return confirm('Reset password for {{ hod.name }}?');">
+                    <button type="submit" class="btn btn-sm btn-outline-primary w-100">
+                        <i class="bi bi-key me-1"></i> Reset Login Password
+                    </button>
+                </form>
+            </div>
+
+            {% if hod.whatsapp or hod.mobile %}
+            <a href="https://wa.me/91{{ hod.whatsapp or hod.mobile }}" target="_blank" class="btn-whatsapp-custom text-decoration-none mb-3">
+                <i class="bi bi-whatsapp me-2 fs-5"></i> WhatsApp
+            </a>
+            {% endif %}
+
+            <!-- Upload Photo Form -->
+            <div class="border-top pt-3 text-start">
+                <label class="form-label small fw-bold text-secondary text-uppercase">Update HOD Photo</label>
+                <form method="POST" action="{{ url_for('admin.profiles') }}" enctype="multipart/form-data">
+                    <input type="hidden" name="action" value="photo">
+                    <input type="hidden" name="target_type" value="faculty">
+                    <input type="hidden" name="target_id" value="{{ hod.id }}">
+                    <div class="input-group mb-2">
+                        <input type="file" name="photo" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp" required>
+                        <button type="submit" class="btn btn-sm btn-primary">Upload</button>
+                    </div>
+                </form>
+                {% if hod.photo_path %}
+                <form method="POST" action="{{ url_for('admin.profiles') }}">
+                    <input type="hidden" name="action" value="remove_photo">
+                    <input type="hidden" name="target_type" value="faculty">
+                    <input type="hidden" name="target_id" value="{{ hod.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger w-100" onclick="return confirm('Remove profile photo?');">
+                        <i class="bi bi-trash me-1"></i> Remove Photo
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Pill-structured Information Sections matching Screenshot 1 -->
+    <div class="col-lg-8">
+        <!-- Department Leadership Stats -->
+        <div class="profile-main-card">
+            <div class="profile-section-title">Department Leadership & Overview</div>
+            <div class="row g-2">
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">DEPARTMENT NAME</div>
+                        <div class="profile-pill-value">{{ department.name if department else '' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">DEPARTMENT CODE</div>
+                        <div class="profile-pill-value">{{ department.code if department else '' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">ENROLLED STUDENTS</div>
+                        <div class="profile-pill-value text-primary">{{ student_count }} Students</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">DEPARTMENT FACULTY</div>
+                        <div class="profile-pill-value text-success">{{ faculty_count }} Faculty Members</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Personal Information Section -->
+        <div class="profile-main-card">
+            <div class="profile-section-title">Personal Information</div>
+            <div class="row g-2">
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">DATE OF BIRTH</div>
+                        <div class="profile-pill-value">{{ hod.dob.strftime('%d-%m-%Y') if hod.dob else '14-05-1982' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">GENDER</div>
+                        <div class="profile-pill-value">{{ (hod.gender or 'MALE')|upper }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">BLOOD GROUP</div>
+                        <div class="profile-pill-value">{{ hod.blood_group or 'O+' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">EMAIL</div>
+                        <div class="profile-pill-value">{{ hod.email }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">MOBILE NUMBER</div>
+                        <div class="profile-pill-value">{{ hod.mobile }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">WHATSAPP / PERSONAL NO</div>
+                        <div class="profile-pill-value">{{ hod.whatsapp or hod.mobile }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Professional Information Section -->
+        <div class="profile-main-card">
+            <div class="profile-section-title">Professional Information</div>
+            <div class="row g-2">
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">DESIGNATION</div>
+                        <div class="profile-pill-value">{{ hod.designation }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">QUALIFICATION</div>
+                        <div class="profile-pill-value">{{ hod.qualification or 'M.E., Ph.D.' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">SPECIALIZATION</div>
+                        <div class="profile-pill-value">{{ hod.specialization or 'Computer Science' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">EXPERIENCE</div>
+                        <div class="profile-pill-value">{{ hod.experience or '12 Years' }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contact Information Section -->
+        <div class="profile-main-card">
+            <div class="profile-section-title">Communication & Contact</div>
+            <div class="row g-2">
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">DISTRICT</div>
+                        <div class="profile-pill-value">{{ hod.district or 'Coimbatore' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">STATE</div>
+                        <div class="profile-pill-value">{{ hod.state or 'Tamil Nadu' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">PINCODE</div>
+                        <div class="profile-pill-value">{{ hod.pincode or '641032' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">COMMUNICATION ADDRESS</div>
+                        <div class="profile-pill-value">{{ hod.communication_address or (hod.address or 'HITECH HOD Quarters, Coimbatore') }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Teaching Schedule & Class Timetable - Faculty Portal{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h3 class="fw-bold text-warning"><i class="bi bi-calendar3 me-2"></i> Faculty Teaching Schedule & Class Timetable</h3>
+        <p class="text-white-50">Shared Timetable Matrix</p>
+    </div>
+</div>
+
+<div class="glass-card p-4 mb-4">
+    <h5 class="fw-bold text-warning mb-3">My Teaching Assignments</h5>
+    <table class="table table-custom align-middle">
+        <thead>
+            <tr>
+                <th>Day</th>
+                <th>Time Slot</th>
+                <th>Dept / Year / Sec</th>
+                <th>Subject</th>
+                <th>Classroom</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for tt in my_timetable %}
+            <tr>
+                <td><span class="badge bg-warning text-dark fw-bold">{{ tt.day_of_week }}</span></td>
+                <td>{{ tt.start_time }} - {{ tt.end_time }}</td>
+                <td>{{ tt.department.code }} - {{ tt.year.year_name }} (Sec {{ tt.section.section_name }})</td>
+                <td class="fw-semibold">{{ tt.subject.code }} - {{ tt.subject.name }}</td>
+                <td><span class="badge bg-secondary">Room: {{ tt.room_no }}</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="glass-card p-4">
+    <h5 class="fw-bold text-warning mb-3">Department Schedule Matrix</h5>
+    <table class="table table-custom align-middle">
+        <thead>
+            <tr>
+                <th>Day</th>
+                <th>Time Slot</th>
+                <th>Dept / Year / Sec</th>
+                <th>Subject</th>
+                <th>Faculty</th>
+                <th>Classroom</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for tt in dept_timetables %}
+            <tr>
+                <td><span class="badge bg-secondary">{{ tt.day_of_week }}</span></td>
+                <td>{{ tt.start_time }} - {{ tt.end_time }}</td>
+                <td>{{ tt.department.code }} - {{ tt.year.year_name }} (Sec {{ tt.section.section_name }})</td>
+                <td>{{ tt.subject.code }} - {{ tt.subject.name }}</td>
+                <td>{{ tt.faculty.name }}</td>
+                <td><span class="badge bg-dark border border-warning">Room: {{ tt.room_no }}</span></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

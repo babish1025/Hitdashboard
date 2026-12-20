@@ -1,6 +1,48 @@
 {% extends "base.html" %}
 
-{% block title %}Faculty Management - HIT Smart Academic Dashboard{% endblock %}
+{% block title %}Faculty Management - HIT Smart Academic Dashboard<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const selectAll = document.getElementById('selectAllFaculty');
+    const checkboxes = document.querySelectorAll('.faculty-checkbox');
+    const deleteBtn = document.getElementById('bulkDeleteFacultyBtn');
+    const countSpan = document.getElementById('selectedFacultyCount');
+    const inputsDiv = document.getElementById('bulkFacultyInputs');
+
+    function updateBulkUI() {
+        const checked = Array.from(checkboxes).filter(cb => cb.checked);
+        if (countSpan) countSpan.textContent = checked.length;
+        if (deleteBtn) {
+            if (checked.length > 0) {
+                deleteBtn.classList.remove('d-none');
+            } else {
+                deleteBtn.classList.add('d-none');
+            }
+        }
+        if (inputsDiv) {
+            inputsDiv.innerHTML = '';
+            checked.forEach(cb => {
+                const inp = document.createElement('input');
+                inp.type = 'hidden';
+                inp.name = 'faculty_ids';
+                inp.value = cb.value;
+                inputsDiv.appendChild(inp);
+            });
+        }
+        if (selectAll) {
+            selectAll.checked = checkboxes.length > 0 && checked.length === checkboxes.length;
+        }
+    }
+
+    if (selectAll) {
+        selectAll.addEventListener('change', function() {
+            checkboxes.forEach(cb => cb.checked = selectAll.checked);
+            updateBulkUI();
+        });
+    }
+    checkboxes.forEach(cb => cb.addEventListener('change', updateBulkUI));
+});
+</script>
+{% endblock %}
 
 {% block content %}
 <div class="row mb-3">
@@ -45,6 +87,24 @@
     </form>
 </div>
 
+<!-- Bulk Select & Delete Bar -->
+{% if faculty_members %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 p-2 px-3 rounded bg-dark border border-secondary">
+    <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" id="selectAllFaculty">
+        <label class="form-check-label text-white-50 small fw-bold" for="selectAllFaculty">
+            Select All Faculty
+        </label>
+    </div>
+    <form method="POST" action="{{ url_for('admin.bulk_delete_faculty') }}" id="bulkDeleteFacultyForm" onsubmit="return confirm('Permanently delete selected faculty members?');">
+        <div id="bulkFacultyInputs"></div>
+        <button type="submit" class="btn btn-sm btn-danger d-none" id="bulkDeleteFacultyBtn">
+            <i class="bi bi-trash-fill me-1"></i> Delete Selected (<span id="selectedFacultyCount">0</span>)
+        </button>
+    </form>
+</div>
+{% endif %}
+
 <!-- Faculty Cards Grid (Matching Student Card Visual Structure) -->
 <div class="row g-3">
     {% for f in faculty_members %}
@@ -52,6 +112,7 @@
         <div class="entity-card d-flex flex-column justify-content-between">
             <div>
                 <div class="d-flex align-items-center mb-3">
+                    <input type="checkbox" class="form-check-input faculty-checkbox me-2 flex-shrink-0" value="{{ f.id }}" style="cursor: pointer;">
                     {% if f.photo_path %}
                         <img src="{{ url_for('static', filename=f.photo_path) }}" class="rounded-3 border border-secondary me-3" width="52" height="52" style="object-fit: cover;" alt="{{ f.name }}">
                     {% else %}
@@ -420,6 +481,14 @@
             </div>
         </div>
     </div>
+    {% else %}
+    <div class="col-12">
+        <div class="entity-card text-center py-5">
+            <i class="bi bi-inbox text-warning" style="font-size: 2.5rem;"></i>
+            <h5 class="text-white mt-3 mb-1">Faculty box is empty</h5>
+            <p class="text-white-50 mb-0">No faculty members found for the selected filter.</p>
+        </div>
+    </div>
     {% endfor %}
 </div>
 
@@ -696,4 +765,46 @@ html[data-theme="dark"] .edit-faculty-modal .table td,
     border-color: #334155 !important;
 }
 </style>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const selectAll = document.getElementById('selectAllFaculty');
+    const checkboxes = document.querySelectorAll('.faculty-checkbox');
+    const deleteBtn = document.getElementById('bulkDeleteFacultyBtn');
+    const countSpan = document.getElementById('selectedFacultyCount');
+    const inputsDiv = document.getElementById('bulkFacultyInputs');
+
+    function updateBulkUI() {
+        const checked = Array.from(checkboxes).filter(cb => cb.checked);
+        if (countSpan) countSpan.textContent = checked.length;
+        if (deleteBtn) {
+            if (checked.length > 0) {
+                deleteBtn.classList.remove('d-none');
+            } else {
+                deleteBtn.classList.add('d-none');
+            }
+        }
+        if (inputsDiv) {
+            inputsDiv.innerHTML = '';
+            checked.forEach(cb => {
+                const inp = document.createElement('input');
+                inp.type = 'hidden';
+                inp.name = 'faculty_ids';
+                inp.value = cb.value;
+                inputsDiv.appendChild(inp);
+            });
+        }
+        if (selectAll) {
+            selectAll.checked = checkboxes.length > 0 && checked.length === checkboxes.length;
+        }
+    }
+
+    if (selectAll) {
+        selectAll.addEventListener('change', function() {
+            checkboxes.forEach(cb => cb.checked = selectAll.checked);
+            updateBulkUI();
+        });
+    }
+    checkboxes.forEach(cb => cb.addEventListener('change', updateBulkUI));
+});
+</script>
 {% endblock %}

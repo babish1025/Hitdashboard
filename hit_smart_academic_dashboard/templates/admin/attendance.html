@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+
+{% block title %}Daily Attendance Management - Admin | HIT Smart Academic Dashboard{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h3 class="fw-bold text-warning mb-1"><i class="bi bi-calendar2-check-fill me-2"></i> Daily Attendance Management &amp; Calculator</h3>
+            <p class="text-white-50 mb-0">Mark daily attendance, prevent duplicate sessions, and monitor attendance percentages (OD included as Present).</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('admin.attendance_history') }}" class="btn btn-outline-info">
+                <i class="bi bi-clock-history me-1"></i> History &amp; Student Reports
+            </a>
+            <a href="{{ url_for('admin.face_tracking') }}" class="btn btn-outline-warning">
+                <i class="bi bi-camera-video me-1"></i> Face Tracking Attendance
+            </a>
+            <a href="{{ url_for('admin.export_attendance', format='xlsx', department_id=sel_dept, year_id=sel_year, section_id=sel_sec) }}" class="btn btn-outline-success">
+                <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Attendance Dashboard KPIs -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-2">
+        <div class="kpi-card kpi-border-yellow p-3">
+            <div class="kpi-label">Total Students</div>
+            <div class="kpi-value text-white">{{ dash_stats.total_students }}</div>
+            <div class="kpi-sub">In selected class</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="kpi-card kpi-border-green p-3">
+            <div class="kpi-label">Date Present</div>
+            <div class="kpi-value text-success" id="livePresentCount">{{ dash_stats.day_present }}</div>
+            <div class="kpi-sub">{{ date_str }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="kpi-card kpi-border-red p-3">
+            <div class="kpi-label">Date Absent</div>
+            <div class="kpi-value text-danger" id="liveAbsentCount">{{ dash_stats.day_absent }}</div>
+            <div class="kpi-sub">{{ date_str }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="kpi-card kpi-border-blue p-3">
+            <div class="kpi-label">Class Attendance %</div>
+            <div class="kpi-value text-info">{{ dash_stats.overall_percentage }}%</div>
+            <div class="kpi-sub">Overall conducted</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="kpi-card kpi-border-red p-3">
+            <div class="kpi-label">Low Attendance</div>
+            <div class="kpi-value text-danger">{{ dash_stats.low_attendance_students|length }}</div>
+            <div class="kpi-sub">Below 75%</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="kpi-card kpi-border-green p-3">
+            <div class="kpi-label">Full Attendance</div>
+            <div class="kpi-value text-success">{{ dash_stats.full_attendance_students|length }}</div>
+            <div class="kpi-sub">100% record</div>
+        </div>
+    </div>
+</div>
+
+<!-- Selection Controls -->
+<div class="glass-card p-4 mb-4">
+    <form method="GET" action="{{ url_for('admin.attendance') }}" class="row g-3 align-items-end">
+        <div class="col-md-2">
+            <label class="form-label text-warning small fw-bold">Department</label>
+            <select name="department_id" class="form-select bg-dark text-white border-warning" onchange="this.form.submit()">
+                {% for d in departments %}
+                <option value="{{ d.id }}" {% if sel_dept == d.id %}selected{% endif %}>{{ d.code }} - {{ d.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-warning small fw-bold">Academic Year</label>
+            <select name="academic_year_id" class="form-select bg-dark text-white border-warning">
+                {% for ay in academic_years %}
+                <option value="{{ ay.id }}" {% if sel_acad_yr == ay.id %}selected{% endif %}>{{ ay.year_label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-warning small fw-bold">Student Year</label>
+            <select name="year_id" class="form-select bg-dark text-white border-warning" onchange="this.form.submit()">
+                {% for y in years %}
+                <option value="{{ y.id }}" {% if sel_year == y.id %}selected{% endif %}>{{ y.year_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-1">
+            <label class="form-label text-warning small fw-bold">Section</label>
+            <select name="section_id" class="form-select bg-dark text-white border-warning" onchange="this.form.submit()">
+                {% for s in sections %}
+                <option value="{{ s.id }}" {% if sel_sec == s.id %}selected{% endif %}>Sec {{ s.section_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-warning small fw-bold">Attendance Date</label>
+            <input type="date" name="date" class="form-control bg-dark text-white border-warning" value="{{ date_str }}">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label text-warning small fw-bold">Subject / Session</label>
+            <select name="subject_id" class="form-select bg-dark text-white border-warning">
+                {% for sub in subjects %}
+                <option value="{{ sub.id }}" {% if sel_sub == sub.id %}selected{% endif %}>{{ sub.code }} - {{ sub.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-1">
+            <button type="submit" class="btn btn-gold w-100" title="Load Students"><i class="bi bi-search"></i></button>
+        </div>
+    </form>
+</div>
+
+<!-- Attendance Marking Table -->
+<div class="glass-card p-4 mb-4">
+    {% if existing_session %}
+    <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            <strong>Session Already Recorded (#{{ existing_session.id }})</strong> for {{ date_str }} ({{ existing_session.subject.code if existing_session.subject else '' }}).
+            To prevent accidental overwrite, check <strong>Confirm Overwrite</strong> below before saving changes.
+        </div>
+    </div>
+    {% endif %}
+
+    {% if student_rows %}
+    <form method="POST" action="{{ url_for('admin.attendance') }}" id="adminAttForm">
+        <input type="hidden" name="department_id" value="{{ sel_dept }}">
+        <input type="hidden" name="academic_year_id" value="{{ sel_acad_yr or '' }}">
+        <input type="hidden" name="year_id" value="{{ sel_year }}">
+        <input type="hidden" name="section_id" value="{{ sel_sec }}">
+        <input type="hidden" name="subject_id" value="{{ sel_sub or '' }}">
+        <input type="hidden" name="date" value="{{ date_str }}">
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h5 class="fw-bold text-warning mb-0">Student Attendance Sheet ({{ student_rows|length }} Students)</h5>
+                <small class="text-white-50">Live Selection: <span class="text-success fw-bold" id="selPresentLbl">0</span> Present · <span class="text-danger fw-bold" id="selAbsentLbl">0</span> Absent (<span class="text-info fw-bold" id="selPctLbl">100%</span>)</small>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-success" onclick="adminMarkAll('PRESENT')">
+                    <i class="bi bi-check-all me-1"></i> Select All Present
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger" onclick="adminMarkAll('ABSENT')">
+                    <i class="bi bi-x-circle me-1"></i> Select All Absent
+                </button>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-custom align-middle">
+                <thead>
+                    <tr>
+                        <th>Photo</th>
+                        <th>Register No</th>
+                        <th>Student Name</th>
+                        <th>Overall Attendance</th>
+                        <th>Mark Present / Absent / OD</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in student_rows %}
+                    {% set s = row.student %}
+                    {% set ov = row.overall %}
+                    {% set cur = row.session_status %}
+                    <tr>
+                        <td style="width: 56px;">
+                            {% if s.photo_path %}
+                            <img src="{{ url_for('static', filename=s.photo_path) }}" class="rounded-circle border border-secondary" width="40" height="40" style="object-fit: cover;" alt="{{ s.name }}">
+                            {% else %}
+                            <div class="rounded-circle bg-dark border border-warning text-warning fw-bold d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">{{ s.name[:1]|upper }}</div>
+                            {% endif %}
+                        </td>
+                        <td><span class="badge bg-warning text-dark fw-bold">{{ s.register_no }}</span></td>
+                        <td class="fw-semibold">{{ s.name }}</td>
+                        <td>
+                            <span class="badge {% if ov.percentage < 65 %}bg-danger{% elif ov.percentage < 75 %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                                {{ ov.percentage }}% ({{ ov.present + ov.od }}/{{ ov.total }})
+                            </span>
+                        </td>
+                        <td>
+                            <div class="btn-group" role="group">
+                                <input type="radio" class="btn-check att-opt-present" name="status_{{ s.id }}" id="adm_pres_{{ s.id }}" value="PRESENT" onchange="recalcSelection()" {% if cur == 'PRESENT' %}checked{% endif %}>
+                                <label class="btn btn-outline-success btn-sm" for="adm_pres_{{ s.id }}">Present</label>
+
+                                <input type="radio" class="btn-check att-opt-absent" name="status_{{ s.id }}" id="adm_abs_{{ s.id }}" value="ABSENT" onchange="recalcSelection()" {% if cur == 'ABSENT' %}checked{% endif %}>
+                                <label class="btn btn-outline-danger btn-sm" for="adm_abs_{{ s.id }}">Absent</label>
+
+                                <input type="radio" class="btn-check att-opt-od" name="status_{{ s.id }}" id="adm_od_{{ s.id }}" value="OD" onchange="recalcSelection()" {% if cur == 'OD' %}checked{% endif %}>
+                                <label class="btn btn-outline-info btn-sm" for="adm_od_{{ s.id }}">OD</label>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if existing_session %}
+        <div class="p-3 rounded border border-warning bg-dark mt-3">
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" name="confirm_overwrite" value="true" id="confirmOverwriteAtt">
+                <label class="form-check-label text-warning fw-bold" for="confirmOverwriteAtt">
+                    Confirm Overwrite of Existing Attendance Session #{{ existing_session.id }}
+                </label>
+            </div>
+            <input type="text" name="edit_reason" class="form-control form-control-sm bg-secondary text-white border-0" placeholder="Reason for modifying existing attendance (recorded in Audit Log)">
+        </div>
+        {% endif %}
+
+        <div class="text-end mt-4">
+            <button type="submit" class="btn btn-gold px-5 py-2 fw-bold">
+                <i class="bi bi-save-fill me-1"></i> {% if existing_session %}Update Attendance{% else %}Save Daily Attendance{% endif %}
+            </button>
+        </div>
+    </form>
+    {% else %}
+    <div class="text-center py-5 text-white-50">
+        <i class="bi bi-people display-4 mb-2 d-block"></i>
+        <p class="mb-0">No active students found for the selected Department, Year, and Section.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Low & Full Attendance Breakdown -->
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="glass-card p-4 h-100">
+            <h6 class="fw-bold text-danger mb-3"><i class="bi bi-exclamation-triangle-fill me-2"></i> Students Below 75% Attendance ({{ dash_stats.low_attendance_students|length }})</h6>
+            {% if dash_stats.low_attendance_students %}
+            <ul class="list-group list-group-flush">
+                {% for item in dash_stats.low_attendance_students %}
+                <li class="list-group-item bg-transparent text-white border-secondary d-flex justify-content-between align-items-center px-0">
+                    <span><strong>{{ item.student.register_no }}</strong> — {{ item.student.name }}</span>
+                    <span class="badge bg-danger">{{ item.stat.percentage }}%</span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-white-50 small mb-0">No students below 75% in this class.</p>
+            {% endif %}
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="glass-card p-4 h-100">
+            <h6 class="fw-bold text-success mb-3"><i class="bi bi-award-fill me-2"></i> Students with 100% Full Attendance ({{ dash_stats.full_attendance_students|length }})</h6>
+            {% if dash_stats.full_attendance_students %}
+            <ul class="list-group list-group-flush">
+                {% for item in dash_stats.full_attendance_students %}
+                <li class="list-group-item bg-transparent text-white border-secondary d-flex justify-content-between align-items-center px-0">
+                    <span><strong>{{ item.student.register_no }}</strong> — {{ item.student.name }}</span>
+                    <span class="badge bg-success">100.0% ({{ item.stat.total }}/{{ item.stat.total }})</span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-white-50 small mb-0">No students with 100% conducted classes yet.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function adminMarkAll(status) {
+    if (status === 'PRESENT') {
+        document.querySelectorAll('.att-opt-present').forEach(r => r.checked = true);
+    } else {
+        document.querySelectorAll('.att-opt-absent').forEach(r => r.checked = true);
+    }
+    recalcSelection();
+}
+function recalcSelection() {
+    let present = 0, absent = 0;
+    document.querySelectorAll('.att-opt-present, .att-opt-od').forEach(r => { if (r.checked) present++; });
+    document.querySelectorAll('.att-opt-absent').forEach(r => { if (r.checked) absent++; });
+    const total = present + absent;
+    const pct = total > 0 ? ((present / total) * 100).toFixed(1) : '100.0';
+    const pEl = document.getElementById('selPresentLbl');
+    const aEl = document.getElementById('selAbsentLbl');
+    const pctEl = document.getElementById('selPctLbl');
+    if (pEl) pEl.textContent = present;
+    if (aEl) aEl.textContent = absent;
+    if (pctEl) pctEl.textContent = pct + '%';
+}
+document.addEventListener('DOMContentLoaded', recalcSelection);
+</script>
+{% endblock %}

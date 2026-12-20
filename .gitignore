@@ -1,4 +1,28 @@
+# Secrets
 .env
 .env.*
 !.env.example
-hit_academic_db.sqlite
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Databases
+*.sqlite
+*.sqlite3
+*.db
+
+# Private uploads
+uploads/
+**/uploads/
+
+# Cache
+.pytest_cache/
+.mypy_cache/
+.coverage
+
+# IDE
+.vscode/
+.DS_Store

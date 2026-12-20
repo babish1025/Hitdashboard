@@ -1,0 +1,1937 @@
+/* ==========================================================================
+   HIT Smart Academic Dashboard — Universal Theme System
+   Supports: Light Theme, Dark Theme, and System Default
+   Applied via: html[data-theme="light"] / html[data-theme="dark"]
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   SEMANTIC THEME CSS VARIABLES
+   -------------------------------------------------------------------------- */
+
+/* Light Theme Variables (Default & [data-theme="light"]) */
+:root,
+:root[data-theme="light"] {
+    color-scheme: light;
+
+    --bg-primary:       #F4F7FB;
+    --bg-secondary:     #EEF2F7;
+    --bg-surface:       #FFFFFF;
+    --bg-surface-alt:   #F8FAFC;
+    --bg-input:         #FFFFFF;
+
+    --text-primary:     #172033;
+    --text-secondary:   #667085;
+    --text-muted:       #8A94A6;
+
+    --border-color:     #D8E0EA;
+    --border-strong:    #B8C4D4;
+
+    --accent-yellow:    #F5B800;
+    --accent-blue:      #2563EB;
+    --accent-cyan:      #009DDC;
+
+    --success:          #169B62;
+    --warning:          #E9A400;
+    --danger:           #DC3545;
+
+    --overlay:          rgba(15, 23, 42, 0.35);
+    --shadow:           0 8px 24px rgba(15, 23, 42, 0.10);
+
+    /* Component specific mappings */
+    --card-bg:          #FFFFFF;
+    --card-bg-alt:      #F8FAFC;
+    --card-border:      #D8E0EA;
+    --nav-bg:           #FFFFFF;
+    --sub-nav-bg:       #EEF2F7;
+    --input-bg:         #FFFFFF;
+    --input-border:     #D8E0EA;
+    --table-head-bg:    #EEF2F7;
+    --table-head-txt:   #172033;
+    --table-border:     #E2E8F0;
+    --table-row-hover:  rgba(245, 184, 0, 0.08);
+    --scrollbar-track:  #EEF2F7;
+    --scrollbar-thumb:  #CBD5E1;
+    --scrollbar-hover:  #F5B800;
+}
+
+/* Dark Theme Variables ([data-theme="dark"]) */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg-primary:       #080D15;
+    --bg-secondary:     #0D1420;
+    --bg-surface:       #131C2B;
+    --bg-surface-alt:   #192437;
+    --bg-input:         #0F1724;
+
+    --text-primary:     #F5F7FA;
+    --text-secondary:   #B3BED0;
+    --text-muted:       #7F8CA3;
+
+    --border-color:     #2A3850;
+    --border-strong:    #3A4A65;
+
+    --accent-yellow:    #FFC400;
+    --accent-blue:      #3B82F6;
+    --accent-cyan:      #00C2FF;
+
+    --success:          #19B875;
+    --warning:          #F5A623;
+    --danger:           #FF3D57;
+
+    --overlay:          rgba(0, 0, 0, 0.65);
+    --shadow:           0 10px 30px rgba(0, 0, 0, 0.38);
+
+    /* Component specific mappings */
+    --card-bg:          #131C2B;
+    --card-bg-alt:      #192437;
+    --card-border:      #2A3850;
+    --nav-bg:           #0D1420;
+    --sub-nav-bg:       #0D1420;
+    --input-bg:         #0F1724;
+    --input-border:     #2A3850;
+    --table-head-bg:    #0D1420;
+    --table-head-txt:   #B3BED0;
+    --table-border:     #2A3850;
+    --table-row-hover:  rgba(255, 196, 0, 0.06);
+    --scrollbar-track:  #0D1420;
+    --scrollbar-thumb:  #3A4A65;
+    --scrollbar-hover:  #FFC400;
+}
+
+/* --------------------------------------------------------------------------
+   THEME TRANSITIONS
+   -------------------------------------------------------------------------- */
+html[data-theme] body,
+html[data-theme] .navbar-custom,
+html[data-theme] .glass-card,
+html[data-theme] .kpi-card,
+html[data-theme] .entity-card,
+html[data-theme] .hover-card,
+html[data-theme] .filter-container,
+html[data-theme] .filter-container-dark,
+html[data-theme] .modal-content,
+html[data-theme] .form-control,
+html[data-theme] .form-select,
+html[data-theme] .btn,
+html[data-theme] .dropdown-menu,
+html[data-theme] .table-custom,
+html[data-theme] .profile-main-card,
+html[data-theme] .profile-pill-item,
+html[data-theme] .offcanvas,
+html[data-theme] .auth-card,
+html[data-theme] .landing-header,
+html[data-theme] .role-card {
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-theme] body,
+    html[data-theme] .navbar-custom,
+    html[data-theme] .glass-card,
+    html[data-theme] .kpi-card,
+    html[data-theme] .entity-card,
+    html[data-theme] .hover-card,
+    html[data-theme] .filter-container,
+    html[data-theme] .filter-container-dark,
+    html[data-theme] .modal-content,
+    html[data-theme] .form-control,
+    html[data-theme] .form-select,
+    html[data-theme] .btn,
+    html[data-theme] .dropdown-menu,
+    html[data-theme] .table-custom,
+    html[data-theme] .profile-main-card,
+    html[data-theme] .profile-pill-item,
+    html[data-theme] .offcanvas,
+    html[data-theme] .auth-card,
+    html[data-theme] .landing-header,
+    html[data-theme] .role-card {
+        transition: none !important;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   THEME SELECTOR DROPDOWN COMPONENT
+   -------------------------------------------------------------------------- */
+.theme-selector-dropdown .theme-toggle-btn {
+    font-weight: 600;
+    border-radius: 8px;
+    padding: 5px 12px;
+    transition: all 0.2s ease;
+}
+
+.theme-selector-dropdown .theme-active-icon {
+    font-size: 0.95rem;
+}
+
+.theme-dropdown-menu {
+    background-color: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+    box-shadow: var(--shadow) !important;
+    border-radius: 12px !important;
+    padding: 6px !important;
+    min-width: 190px !important;
+    z-index: 1060;
+}
+
+.theme-dropdown-menu .dropdown-header {
+    color: var(--text-muted) !important;
+    font-weight: 700;
+    padding: 6px 12px 4px 12px;
+}
+
+.theme-dropdown-menu .dropdown-item {
+    color: var(--text-primary) !important;
+    border-radius: 8px;
+    padding: 8px 12px !important;
+    font-weight: 500;
+    font-size: 0.9rem;
+    transition: all 0.15s ease;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    width: 100%;
+}
+
+.theme-dropdown-menu .dropdown-item:hover,
+.theme-dropdown-menu .dropdown-item:focus {
+    background-color: var(--bg-secondary) !important;
+    color: var(--accent-yellow) !important;
+    outline: none;
+}
+
+.theme-dropdown-menu .dropdown-item.active {
+    background-color: rgba(245, 184, 0, 0.12) !important;
+    color: var(--accent-yellow) !important;
+    font-weight: 700;
+}
+
+html[data-theme="dark"] .theme-dropdown-menu .dropdown-item.active {
+    background-color: rgba(255, 196, 0, 0.15) !important;
+}
+
+/* ==========================================================================
+   GLOBAL BASE STYLING (Dashboards & Authenticated Portals)
+   ========================================================================== */
+
+body {
+    background-color: var(--bg-primary) !important;
+    color: var(--text-primary) !important;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+}
+
+/* ==========================================================================
+   TOP NAVBAR & BRANDING
+   ========================================================================== */
+
+.navbar-custom {
+    background: var(--nav-bg) !important;
+    border-bottom: 2px solid var(--accent-yellow) !important;
+    box-shadow: var(--shadow) !important;
+    padding: 10px 24px !important;
+}
+
+.navbar-custom .navbar-brand {
+    color: var(--text-primary) !important;
+}
+
+.navbar-custom .navbar-brand span.text-warning {
+    color: var(--accent-yellow) !important;
+}
+
+.navbar-custom .navbar-brand span.text-white-50 {
+    color: var(--text-muted) !important;
+}
+
+/* Live clock badge */
+.live-clock-badge {
+    background: rgba(245, 184, 0, 0.12) !important;
+    color: var(--accent-yellow) !important;
+    border: 1px solid var(--accent-yellow) !important;
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-weight: 600;
+    font-family: monospace;
+    font-size: 0.9rem;
+}
+
+html[data-theme="light"] .live-clock-badge {
+    color: #946800 !important;
+    border-color: #E0A800 !important;
+}
+
+/* User dropdown button */
+.navbar-custom .btn-outline-warning {
+    color: var(--accent-yellow) !important;
+    border-color: var(--accent-yellow) !important;
+    background: transparent !important;
+}
+
+.navbar-custom .btn-outline-warning:hover {
+    background: rgba(245, 184, 0, 0.15) !important;
+    color: var(--accent-yellow) !important;
+}
+
+html[data-theme="light"] .navbar-custom .btn-outline-warning {
+    color: #946800 !important;
+    border-color: #D99B00 !important;
+}
+
+html[data-theme="light"] .navbar-custom .btn-outline-warning:hover {
+    background: rgba(245, 184, 0, 0.15) !important;
+    color: #805800 !important;
+}
+
+/* GPS nav button */
+.navbar-custom .btn-outline-info {
+    color: var(--accent-cyan) !important;
+    border-color: var(--accent-cyan) !important;
+}
+
+.navbar-custom .btn-outline-info:hover {
+    background: var(--accent-cyan) !important;
+    color: #FFFFFF !important;
+}
+
+/* Dropdown menu (User Profile / General) */
+.dropdown-menu-dark,
+.dropdown-menu {
+    background-color: var(--bg-surface) !important;
+    border: 1px solid var(--border-color) !important;
+    box-shadow: var(--shadow) !important;
+}
+
+.dropdown-menu-dark .dropdown-item,
+.dropdown-menu .dropdown-item {
+    color: var(--text-primary) !important;
+}
+
+.dropdown-menu-dark .dropdown-item:hover,
+.dropdown-menu .dropdown-item:hover {
+    background-color: var(--bg-secondary) !important;
+    color: var(--accent-yellow) !important;
+}
+
+.dropdown-menu-dark .dropdown-item.text-danger,
+.dropdown-menu .dropdown-item.text-danger {
+    color: var(--danger) !important;
+}
+
+.dropdown-menu-dark .dropdown-divider,
+.dropdown-menu .dropdown-divider {
+    border-color: var(--border-color) !important;
+}
+
+/* ==========================================================================
+   SECONDARY SUB-NAVBAR
+   ========================================================================== */
+
+.bg-dark.border-bottom.border-secondary {
+    background: var(--sub-nav-bg) !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.08) !important;
+}
+
+.bg-dark.border-bottom .btn-outline-warning {
+    color: var(--accent-yellow) !important;
+    border-color: var(--accent-yellow) !important;
+    background: transparent !important;
+    font-weight: 600 !important;
+}
+
+html[data-theme="light"] .bg-dark.border-bottom .btn-outline-warning {
+    color: #8C6000 !important;
+    border-color: #C89000 !important;
+}
+
+.bg-dark.border-bottom .btn-outline-warning:hover,
+.bg-dark.border-bottom .btn-outline-warning.active {
+    background: var(--accent-yellow) !important;
+    color: #000000 !important;
+    border-color: var(--accent-yellow) !important;
+}
+
+.bg-dark.border-bottom .btn-outline-info {
+    color: var(--accent-cyan) !important;
+    border-color: var(--accent-cyan) !important;
+}
+
+.bg-dark.border-bottom .btn-outline-info:hover,
+.bg-dark.border-bottom .btn-outline-info.active {
+    background: var(--accent-cyan) !important;
+    color: #FFFFFF !important;
+}
+
+.bg-dark.border-bottom .btn-outline-secondary {
+    color: var(--text-secondary) !important;
+    border-color: var(--border-color) !important;
+}
+
+.bg-dark.border-bottom .btn-outline-secondary:hover,
+.bg-dark.border-bottom .btn-outline-secondary.active {
+    background: var(--border-color) !important;
+    color: var(--text-primary) !important;
+}
+
+.bg-dark.border-bottom .btn-gold {
+    background: linear-gradient(135deg, var(--accent-yellow), #E0A800) !important;
+    color: #000000 !important;
+    border: none !important;
+    font-weight: 700;
+}
+
+/* ==========================================================================
+   GLASS CARDS & KPI CARDS
+   ========================================================================== */
+
+.glass-card {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--card-border) !important;
+    border-radius: 16px !important;
+    box-shadow: var(--shadow) !important;
+    color: var(--text-primary) !important;
+}
+
+.glass-card:hover {
+    border-color: var(--accent-yellow) !important;
+    box-shadow: 0 10px 30px rgba(245, 184, 0, 0.15) !important;
+}
+
+/* KPI Cards */
+.kpi-card {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--card-border) !important;
+    border-radius: 14px !important;
+    box-shadow: var(--shadow) !important;
+    color: var(--text-primary) !important;
+}
+
+.kpi-card:hover {
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.15) !important;
+    transform: translateY(-2px) !important;
+}
+
+.kpi-card.kpi-clickable:hover {
+    border-color: var(--accent-yellow) !important;
+}
+
+.kpi-label {
+    color: var(--text-secondary) !important;
+    font-weight: 700 !important;
+    font-size: 0.76rem !important;
+    letter-spacing: 0.05em !important;
+    text-transform: uppercase !important;
+}
+
+.kpi-sub {
+    color: var(--text-muted) !important;
+    font-size: 0.8rem !important;
+}
+
+.kpi-value {
+    color: var(--text-primary) !important;
+}
+
+.kpi-value.text-white {
+    color: var(--text-primary) !important;
+}
+
+.kpi-value.text-warning {
+    color: var(--accent-yellow) !important;
+}
+
+.kpi-value.text-danger {
+    color: var(--danger) !important;
+}
+
+/* KPI Top Borders */
+.kpi-border-yellow {
+    border-top: 4px solid var(--accent-yellow) !important;
+}
+
+.kpi-border-blue {
+    border-top: 4px solid var(--accent-blue) !important;
+}
+
+.kpi-border-green {
+    border-top: 4px solid var(--success) !important;
+}
+
+.kpi-border-red {
+    border-top: 4px solid var(--danger) !important;
+}
+
+/* Portal Hub Hover Cards */
+.hover-card {
+    background: var(--card-bg-alt) !important;
+    border: 1px solid var(--border-color) !important;
+    box-shadow: var(--shadow) !important;
+    color: var(--text-primary) !important;
+}
+
+.hover-card:hover {
+    border-color: var(--accent-yellow) !important;
+    box-shadow: 0 8px 24px rgba(245, 184, 0, 0.20) !important;
+    transform: translateY(-3px) !important;
+}
+
+/* Entity Cards (Student / Faculty Grid) */
+.entity-card {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 14px !important;
+    box-shadow: var(--shadow) !important;
+    color: var(--text-primary) !important;
+}
+
+.entity-card:hover {
+    border-color: var(--accent-blue) !important;
+    box-shadow: 0 8px 24px rgba(37, 99, 235, 0.18) !important;
+    transform: translateY(-3px) !important;
+}
+
+.avatar-initial-box {
+    background: var(--bg-secondary) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color);
+}
+
+/* ==========================================================================
+   FILTER CONTAINER & SEARCH CONTROLS
+   ========================================================================== */
+
+.filter-container,
+.filter-container-dark {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    box-shadow: var(--shadow) !important;
+    border-radius: 16px !important;
+}
+
+.search-input-custom {
+    background-color: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--input-border) !important;
+}
+
+.search-input-custom::placeholder {
+    color: var(--text-muted) !important;
+}
+
+.search-input-custom:focus {
+    border-color: var(--accent-yellow) !important;
+    box-shadow: 0 0 0 3px rgba(245, 184, 0, 0.20) !important;
+    background-color: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    outline: none !important;
+}
+
+.search-input-wrapper i {
+    color: var(--accent-cyan) !important;
+}
+
+.filter-chip {
+    background: var(--card-bg-alt) !important;
+    color: var(--text-secondary) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+.filter-chip:hover {
+    background: var(--bg-secondary) !important;
+    border-color: var(--accent-yellow) !important;
+    color: var(--text-primary) !important;
+}
+
+.filter-chip.active {
+    background: var(--accent-yellow) !important;
+    color: #000000 !important;
+    border-color: var(--accent-yellow) !important;
+    font-weight: 700;
+}
+
+.showing-counter {
+    color: var(--text-secondary) !important;
+}
+
+.showing-counter strong {
+    color: var(--text-primary) !important;
+}
+
+/* ==========================================================================
+   FORM CONTROLS (Inputs, Selects, Dropdowns)
+   ========================================================================== */
+
+.form-control,
+.form-select {
+    background-color: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--input-border) !important;
+    border-radius: 8px !important;
+}
+
+.form-control:focus,
+.form-select:focus {
+    background-color: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--accent-yellow) !important;
+    box-shadow: 0 0 0 3px rgba(245, 184, 0, 0.20) !important;
+    outline: none !important;
+}
+
+.form-control::placeholder {
+    color: var(--text-muted) !important;
+}
+
+.form-select option {
+    background-color: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
+}
+
+.form-label {
+    color: var(--text-primary) !important;
+    font-weight: 600 !important;
+}
+
+.form-label.text-warning {
+    color: var(--accent-yellow) !important;
+}
+
+/* Autofill */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--text-primary) !important;
+    -webkit-box-shadow: 0 0 0px 1000px var(--input-bg) inset !important;
+}
+
+/* Filter container form controls */
+.filter-container .form-select {
+    background-color: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--input-border) !important;
+}
+
+.filter-container .btn-dark {
+    background-color: var(--bg-secondary) !important;
+    border-color: var(--border-color) !important;
+    color: var(--text-primary) !important;
+}
+
+.filter-container .btn-dark:hover {
+    background-color: var(--accent-yellow) !important;
+    color: #000000 !important;
+}
+
+/* ==========================================================================
+   TABLES
+   ========================================================================== */
+
+.table-custom,
+.table {
+    color: var(--text-primary) !important;
+    --bs-table-bg: transparent !important;
+}
+
+.table-custom th,
+.table th {
+    background: var(--table-head-bg) !important;
+    color: var(--table-head-txt) !important;
+    border-bottom: 2px solid var(--accent-yellow) !important;
+    font-weight: 700 !important;
+    font-size: 0.82rem !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+}
+
+.table-custom td,
+.table td {
+    border-bottom: 1px solid var(--table-border) !important;
+    color: var(--text-primary) !important;
+}
+
+.table-custom tbody tr:hover,
+.table tbody tr:hover {
+    background: var(--table-row-hover) !important;
+}
+
+.table-dark {
+    --bs-table-bg: var(--table-head-bg) !important;
+    color: var(--text-primary) !important;
+}
+
+/* Timetable */
+.timetable-table {
+    color: var(--text-primary) !important;
+}
+
+.timetable-cell {
+    background: var(--card-bg-alt) !important;
+    border-color: var(--border-color) !important;
+}
+
+.tt-slot-clickable:hover {
+    background: rgba(245, 184, 0, 0.12) !important;
+    border-color: var(--accent-yellow) !important;
+}
+
+/* ==========================================================================
+   MODALS & OFFCANVAS
+   ========================================================================== */
+
+.modal-content {
+    background-color: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 16px !important;
+    box-shadow: var(--shadow) !important;
+}
+
+.modal-header {
+    background-color: var(--table-head-bg) !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    border-radius: 16px 16px 0 0 !important;
+}
+
+.modal-footer {
+    background-color: var(--table-head-bg) !important;
+    border-top: 1px solid var(--border-color) !important;
+    border-radius: 0 0 16px 16px !important;
+}
+
+.modal-title {
+    color: var(--text-primary) !important;
+}
+
+.modal-title.text-warning {
+    color: var(--accent-yellow) !important;
+}
+
+/* Close button */
+html[data-theme="light"] .btn-close-white {
+    filter: none !important;
+}
+
+html[data-theme="dark"] .btn-close-white {
+    filter: invert(1) !important;
+}
+
+/* AI Assistant Drawer */
+.offcanvas {
+    background-color: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
+    border-left: 2px solid var(--accent-yellow) !important;
+}
+
+.offcanvas-header {
+    background-color: var(--table-head-bg) !important;
+    border-bottom: 1px solid var(--border-color) !important;
+}
+
+.offcanvas-title {
+    color: var(--accent-yellow) !important;
+}
+
+#aiQueryInput {
+    background-color: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-color) !important;
+}
+
+#aiSendBtn {
+    background-color: var(--accent-yellow) !important;
+    border-color: var(--accent-yellow) !important;
+    color: #000000 !important;
+}
+
+#aiChatBox .p-3 {
+    background-color: var(--card-bg-alt) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color);
+}
+
+.ai-fab {
+    background: var(--accent-yellow) !important;
+    color: #000000 !important;
+    box-shadow: 0 6px 20px rgba(245, 184, 0, 0.40) !important;
+}
+
+/* ==========================================================================
+   BUTTONS
+   ========================================================================== */
+
+.btn-gold {
+    background: linear-gradient(135deg, var(--accent-yellow), #E0A800) !important;
+    color: #000000 !important;
+    font-weight: 700 !important;
+    border: none !important;
+    border-radius: 10px !important;
+    padding: 10px 24px !important;
+    box-shadow: 0 4px 14px rgba(245, 184, 0, 0.30) !important;
+}
+
+.btn-gold:hover {
+    background: linear-gradient(135deg, #FFD740, var(--accent-yellow)) !important;
+    box-shadow: 0 6px 20px rgba(245, 184, 0, 0.45) !important;
+    color: #000000 !important;
+}
+
+.btn-warning {
+    background-color: var(--accent-yellow) !important;
+    border-color: var(--accent-yellow) !important;
+    color: #000000 !important;
+}
+
+.btn-outline-warning {
+    color: var(--accent-yellow) !important;
+    border-color: var(--accent-yellow) !important;
+}
+
+.btn-outline-warning:hover {
+    background-color: var(--accent-yellow) !important;
+    color: #000000 !important;
+}
+
+.btn-outline-info {
+    color: var(--accent-cyan) !important;
+    border-color: var(--accent-cyan) !important;
+}
+
+.btn-outline-secondary {
+    color: var(--text-secondary) !important;
+    border-color: var(--border-color) !important;
+}
+
+.btn-outline-secondary:hover {
+    background-color: var(--border-color) !important;
+    color: var(--text-primary) !important;
+}
+
+/* ==========================================================================
+   BADGES & STATUS PILLS
+   ========================================================================== */
+
+.badge.bg-warning,
+.badge.bg-gold,
+.bg-gold {
+    background-color: var(--accent-yellow) !important;
+    color: #000000 !important;
+}
+
+.badge.bg-secondary {
+    background-color: var(--border-color) !important;
+    color: var(--text-primary) !important;
+}
+
+.badge.bg-dark {
+    background-color: var(--bg-secondary) !important;
+    color: var(--text-primary) !important;
+}
+
+.badge-hosteller {
+    background: #6366F1 !important;
+    color: #FFFFFF !important;
+}
+
+.badge-dayscholar {
+    background: #0284C7 !important;
+    color: #FFFFFF !important;
+}
+
+.badge-warning-att {
+    background: rgba(220, 53, 69, 0.14) !important;
+    color: var(--danger) !important;
+    border: 1px solid var(--danger) !important;
+}
+
+.badge-normal-att {
+    background: rgba(22, 155, 98, 0.14) !important;
+    color: var(--success) !important;
+    border: 1px solid var(--success) !important;
+}
+
+/* ==========================================================================
+   FLASH ALERTS
+   ========================================================================== */
+
+.alert {
+    border-radius: 10px;
+    font-weight: 500;
+    box-shadow: var(--shadow);
+}
+
+.alert-danger {
+    background-color: rgba(220, 53, 69, 0.12) !important;
+    color: var(--danger) !important;
+    border: 1.5px solid rgba(220, 53, 69, 0.40) !important;
+}
+
+.alert-success {
+    background-color: rgba(22, 155, 98, 0.12) !important;
+    color: var(--success) !important;
+    border: 1.5px solid rgba(22, 155, 98, 0.40) !important;
+}
+
+.alert-warning {
+    background-color: rgba(233, 164, 0, 0.12) !important;
+    color: var(--warning) !important;
+    border: 1.5px solid rgba(233, 164, 0, 0.40) !important;
+}
+
+.alert-info {
+    background-color: rgba(37, 99, 235, 0.12) !important;
+    color: var(--accent-blue) !important;
+    border: 1.5px solid rgba(37, 99, 235, 0.40) !important;
+}
+
+/* ==========================================================================
+   HEADINGS & BOOTSTRAP UTILITY OVERRIDES
+   ========================================================================== */
+
+h1, h2, h3, h4, h5, h6,
+.text-white {
+    color: var(--text-primary) !important;
+}
+
+.text-white-50 {
+    color: var(--text-muted) !important;
+}
+
+.text-light {
+    color: var(--text-secondary) !important;
+}
+
+.text-warning {
+    color: var(--accent-yellow) !important;
+}
+
+.text-info {
+    color: var(--accent-cyan) !important;
+}
+
+.text-success {
+    color: var(--success) !important;
+}
+
+.text-danger {
+    color: var(--danger) !important;
+}
+
+.border-secondary {
+    border-color: var(--border-color) !important;
+}
+
+.border-warning {
+    border-color: var(--accent-yellow) !important;
+}
+
+.bg-dark {
+    background-color: var(--card-bg-alt) !important;
+}
+
+.bg-black {
+    background-color: var(--bg-primary) !important;
+}
+
+.bg-secondary {
+    background-color: var(--bg-secondary) !important;
+    color: var(--text-primary) !important;
+}
+
+/* List groups */
+.list-group-item {
+    background-color: var(--card-bg) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-color) !important;
+}
+
+.list-group-item.bg-transparent {
+    background-color: transparent !important;
+}
+
+.list-group-item.bg-dark {
+    background-color: var(--card-bg-alt) !important;
+}
+
+/* Accordion */
+.accordion-item {
+    background-color: var(--card-bg) !important;
+    border-color: var(--border-color) !important;
+}
+
+.accordion-button {
+    background-color: var(--table-head-bg) !important;
+    color: var(--text-primary) !important;
+}
+
+.accordion-button:not(.collapsed) {
+    background-color: rgba(245, 184, 0, 0.10) !important;
+    color: var(--accent-yellow) !important;
+    box-shadow: inset 0 -1px 0 var(--border-color) !important;
+}
+
+html[data-theme="dark"] .accordion-button::after {
+    filter: invert(1) brightness(0.7) !important;
+}
+
+/* Profile cards & details */
+.profile-main-card {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: var(--shadow);
+    margin-bottom: 24px;
+}
+
+.profile-section-title {
+    color: var(--text-primary) !important;
+    font-size: 1.25rem;
+    font-weight: 700;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--accent-yellow) !important;
+    margin-bottom: 20px;
+}
+
+.profile-pill-item {
+    background: var(--card-bg-alt) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 14px;
+    padding: 12px 18px;
+    margin-bottom: 14px;
+}
+
+.profile-pill-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--text-muted) !important;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+}
+
+.profile-pill-value {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--text-primary) !important;
+    word-break: break-word;
+}
+
+/* Progress bars */
+.progress {
+    background-color: var(--border-color) !important;
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-hover);
+}
+
+/* Student Dashboard Custom Pills */
+.custom-pills .nav-link {
+    color: var(--text-secondary) !important;
+    background: var(--card-bg-alt) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+.custom-pills .nav-link:hover {
+    color: var(--accent-yellow) !important;
+    border-color: var(--accent-yellow) !important;
+    background: var(--bg-secondary) !important;
+}
+
+.custom-pills .nav-link.active {
+    background: linear-gradient(135deg, var(--accent-yellow), #E0A800) !important;
+    color: #000000 !important;
+    border-color: var(--accent-yellow) !important;
+    box-shadow: 0 4px 14px rgba(245, 184, 0, 0.35) !important;
+}
+
+/* GPS Map & Info Cards */
+.gps-map-card {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+.gps-info-box {
+    background: var(--card-bg-alt) !important;
+    border: 1px solid var(--border-color) !important;
+}
+
+/* ==========================================================================
+   MASTER STUDENT DETAILS MODAL - DUAL THEME SYSTEM
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. LIGHT THEME (html[data-theme="light"] .student-details-modal)
+   -------------------------------------------------------------------------- */
+html[data-theme="light"] .student-details-modal .modal-content {
+    background: #F4F7FB !important;
+    border: 1px solid #D8E0EA !important;
+    border-radius: 20px !important;
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18) !important;
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-header {
+    background: #FFFFFF !important;
+    border-bottom: 1px solid #D8E0EA !important;
+    padding: 16px 24px !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-header .modal-title {
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-header #m_header_reg {
+    color: #D99B00 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-header .btn-close {
+    filter: none !important;
+    opacity: 0.65;
+}
+
+html[data-theme="light"] .student-details-modal .modal-header .btn-close:hover {
+    opacity: 1;
+}
+
+html[data-theme="light"] .student-details-modal .modal-body {
+    background: #F4F7FB !important;
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-body::-webkit-scrollbar-track {
+    background: #EEF2F7 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-body::-webkit-scrollbar-thumb {
+    background: #CBD5E1 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-body::-webkit-scrollbar-thumb:hover {
+    background: #F5B800 !important;
+}
+
+/* Aadhaar Privacy Vault in Header & Body */
+html[data-theme="light"] .student-details-modal .aadhaar-vault-box {
+    background: #F8FAFC !important;
+    border: 1px solid #F5B800 !important;
+    border-radius: 8px !important;
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal .aadhaar-vault-box .text-white-50 {
+    color: #667085 !important;
+}
+
+html[data-theme="light"] .student-details-modal .aadhaar-vault-box #m_header_aadhaar,
+html[data-theme="light"] .student-details-modal .aadhaar-vault-box #m_p_aadhaar {
+    color: #D99B00 !important;
+}
+
+/* Profile Sidebar Card */
+html[data-theme="light"] .student-details-modal .modal-profile-card {
+    background: #FFFFFF !important;
+    border: 1px solid #D8E0EA !important;
+    border-radius: 16px !important;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08) !important;
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal #m_student_name {
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal #m_student_reg {
+    color: #D99B00 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-avatar-img {
+    border: 3px solid #F5B800 !important;
+    box-shadow: 0 0 16px rgba(245, 184, 0, 0.25) !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-avatar-initials {
+    background: linear-gradient(135deg, #2563EB, #7C3AED) !important;
+    border: 3px solid #F5B800 !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 0 16px rgba(245, 184, 0, 0.25) !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-profile-card .bg-dark {
+    background-color: #F8FAFC !important;
+    border: 1px solid #D8E0EA !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-profile-card .text-white-50 {
+    color: #667085 !important;
+}
+
+html[data-theme="light"] .student-details-modal #m_kpi_att {
+    color: #009DDC !important;
+}
+
+html[data-theme="light"] .student-details-modal #m_kpi_att.text-danger {
+    color: #DC3545 !important;
+}
+
+html[data-theme="light"] .student-details-modal #m_kpi_cgpa {
+    color: #E9A400 !important;
+}
+
+/* Nav Pills */
+html[data-theme="light"] .student-details-modal .modal-nav-pills {
+    border-bottom: 1px solid #D8E0EA !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-nav-pills .nav-link {
+    color: #667085 !important;
+    background: #F8FAFC !important;
+    border: 1px solid #D8E0EA !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-nav-pills .nav-link:hover:not(.active) {
+    color: #172033 !important;
+    background: #EEF2F7 !important;
+    border-color: #CBD5E1 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-nav-pills .nav-link.active {
+    color: #000000 !important;
+    background: linear-gradient(135deg, #F5B800, #E0A800) !important;
+    border-color: #F5B800 !important;
+    box-shadow: 0 4px 14px rgba(245, 184, 0, 0.35) !important;
+}
+
+/* Section Content Cards */
+html[data-theme="light"] .student-details-modal .modal-section-card {
+    background: #FFFFFF !important;
+    border: 1px solid #D8E0EA !important;
+    border-radius: 14px !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06) !important;
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-section-title {
+    color: #172033 !important;
+    border-bottom: 1px solid #D8E0EA !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-section-title i {
+    color: #F5B800 !important;
+}
+
+/* Detail Pills / Boxes */
+html[data-theme="light"] .student-details-modal .modal-detail-pill {
+    background: #F8FAFC !important;
+    border: 1px solid #D8E0EA !important;
+    border-radius: 10px !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-detail-pill:hover {
+    background: #EEF2F7 !important;
+    border-color: #CBD5E1 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-detail-label {
+    color: #7B8798 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-detail-value {
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-detail-value.highlight-gold {
+    color: #D99B00 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-detail-value.highlight-cyan {
+    color: #009DDC !important;
+}
+
+/* Overview Tab - Attendance Table */
+html[data-theme="light"] .student-details-modal table,
+html[data-theme="light"] .student-details-modal .table,
+html[data-theme="light"] .student-details-modal .table-dark {
+    background-color: #FFFFFF !important;
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal table th,
+html[data-theme="light"] .student-details-modal .table th,
+html[data-theme="light"] .student-details-modal .table-dark th {
+    background-color: #EEF2F7 !important;
+    color: #172033 !important;
+    border-bottom: 2px solid #F5B800 !important;
+}
+
+html[data-theme="light"] .student-details-modal table td,
+html[data-theme="light"] .student-details-modal .table td,
+html[data-theme="light"] .student-details-modal .table-dark td {
+    background-color: #FFFFFF !important;
+    color: #172033 !important;
+    border-bottom: 1px solid #E2E8F0 !important;
+}
+
+html[data-theme="light"] .student-details-modal table tbody tr:hover,
+html[data-theme="light"] .student-details-modal .table tbody tr:hover {
+    background-color: rgba(245, 184, 0, 0.06) !important;
+}
+
+html[data-theme="light"] .student-details-modal table td strong.text-white {
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal table td small.text-gold {
+    color: #D99B00 !important;
+}
+
+html[data-theme="light"] .student-details-modal .progress {
+    background-color: #EEF2F7 !important;
+}
+
+/* Timetable in Modal */
+html[data-theme="light"] .student-details-modal #m_tt_today_container .border-secondary,
+html[data-theme="light"] .student-details-modal #m_tt_today_container .bg-dark {
+    background-color: #F8FAFC !important;
+    border-color: #D8E0EA !important;
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal #m_tt_today_container strong.text-white {
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal #m_tt_today_container small.text-white-50 {
+    color: #667085 !important;
+}
+
+html[data-theme="light"] .student-details-modal #m_tt_today_container small.text-gold {
+    color: #D99B00 !important;
+}
+
+html[data-theme="light"] .student-details-modal #m_tt_weekly_tbody th.bg-dark {
+    background-color: #EEF2F7 !important;
+    color: #172033 !important;
+    border-color: #D8E0EA !important;
+}
+
+html[data-theme="light"] .student-details-modal #m_tt_weekly_tbody td.timetable-cell {
+    background-color: #FFFFFF !important;
+    border-color: #D8E0EA !important;
+}
+
+html[data-theme="light"] .student-details-modal #m_tt_weekly_tbody td.bg-dark {
+    background-color: #F8FAFC !important;
+    border-color: #D8E0EA !important;
+    color: #667085 !important;
+}
+
+html[data-theme="light"] .student-details-modal #m_tt_weekly_tbody strong.text-warning {
+    color: #D99B00 !important;
+}
+
+html[data-theme="light"] .student-details-modal #m_tt_weekly_tbody small.text-white-50 {
+    color: #667085 !important;
+}
+
+/* Marksheets in Modal */
+html[data-theme="light"] .student-details-modal .modal-marksheet-card {
+    background: #FFFFFF !important;
+    border: 1px solid #D8E0EA !important;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06) !important;
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-marksheet-card h6.text-white {
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-marksheet-card span.text-white {
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-marksheet-card span.text-white-50 {
+    color: #667085 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-marksheet-card .text-gold {
+    color: #D99B00 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-marksheet-card.published {
+    border-color: #169B62 !important;
+    box-shadow: 0 0 12px rgba(22, 155, 98, 0.15) !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-marksheet-card.under-verification {
+    border-color: #E9A400 !important;
+}
+
+html[data-theme="light"] .student-details-modal .modal-marksheet-card.not-uploaded {
+    opacity: 0.65;
+    border-color: #D8E0EA !important;
+}
+
+/* Loading & Error States */
+html[data-theme="light"] .student-details-modal #modalLoadingState h5,
+html[data-theme="light"] .student-details-modal #modalErrorState h5 {
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .student-details-modal #modalLoadingState p,
+html[data-theme="light"] .student-details-modal #modalErrorState p {
+    color: #667085 !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. DARK THEME (html[data-theme="dark"] .student-details-modal)
+   -------------------------------------------------------------------------- */
+html[data-theme="dark"] .student-details-modal .modal-content {
+    background: #101A38 !important;
+    background: linear-gradient(135deg, #101A38 0%, #172A62 55%, #2D1854 100%) !important;
+    border: 1px solid rgba(113, 151, 255, 0.35) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75), 0 0 35px rgba(75, 155, 255, 0.18) !important;
+    color: #F5F7FF !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-header {
+    background: linear-gradient(90deg, #123C91 0%, #472087 100%) !important;
+    border-bottom: 1px solid rgba(113, 151, 255, 0.35) !important;
+    padding: 16px 24px !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-header .modal-title {
+    color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-header #m_header_reg {
+    color: #FFC400 !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-header .btn-close {
+    filter: invert(1) !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-body {
+    background: #101A38 !important;
+    color: #F5F7FF !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-body::-webkit-scrollbar-track {
+    background: #0B1124 !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-body::-webkit-scrollbar-thumb {
+    background: #2A4380 !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-body::-webkit-scrollbar-thumb:hover {
+    background: #FFC400 !important;
+}
+
+/* Aadhaar Privacy Vault in Header & Body */
+html[data-theme="dark"] .student-details-modal .aadhaar-vault-box {
+    background: rgba(0, 0, 0, 0.4) !important;
+    border: 1px solid #FFC400 !important;
+    color: #F5F7FA !important;
+}
+
+html[data-theme="dark"] .student-details-modal .aadhaar-vault-box .text-white-50 {
+    color: #7F8CA3 !important;
+}
+
+html[data-theme="dark"] .student-details-modal .aadhaar-vault-box #m_header_aadhaar,
+html[data-theme="dark"] .student-details-modal .aadhaar-vault-box #m_p_aadhaar {
+    color: #FFC400 !important;
+}
+
+/* Profile Sidebar Card */
+html[data-theme="dark"] .student-details-modal .modal-profile-card {
+    background: rgba(30, 48, 94, 0.85) !important;
+    border: 1px solid rgba(113, 151, 255, 0.32) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3) !important;
+    color: #F5F7FF !important;
+}
+
+html[data-theme="dark"] .student-details-modal #m_student_name {
+    color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] .student-details-modal #m_student_reg {
+    color: #FFC400 !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-avatar-img {
+    border: 3px solid #FFC400 !important;
+    box-shadow: 0 0 16px rgba(255, 196, 0, 0.35) !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-avatar-initials {
+    background: linear-gradient(135deg, #123C91, #8055E8) !important;
+    border: 3px solid #FFC400 !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 0 16px rgba(255, 196, 0, 0.35) !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-profile-card .bg-dark {
+    background-color: rgba(13, 20, 32, 0.8) !important;
+    border: 1px solid rgba(113, 151, 255, 0.25) !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-profile-card .text-white-50 {
+    color: #9EACD0 !important;
+}
+
+html[data-theme="dark"] .student-details-modal #m_kpi_att {
+    color: #00C2FF !important;
+}
+
+html[data-theme="dark"] .student-details-modal #m_kpi_att.text-danger {
+    color: #FF3D57 !important;
+}
+
+html[data-theme="dark"] .student-details-modal #m_kpi_cgpa {
+    color: #FFC400 !important;
+}
+
+/* Nav Pills */
+html[data-theme="dark"] .student-details-modal .modal-nav-pills {
+    border-bottom: 1px solid rgba(113, 151, 255, 0.25) !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-nav-pills .nav-link {
+    color: #B8C3E0 !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(113, 151, 255, 0.2) !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-nav-pills .nav-link:hover:not(.active) {
+    color: #FFFFFF !important;
+    background: rgba(75, 155, 255, 0.15) !important;
+    border-color: #4B9BFF !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-nav-pills .nav-link.active {
+    color: #0F172A !important;
+    background: linear-gradient(135deg, #FFC400, #F59E0B) !important;
+    border-color: #FFC400 !important;
+    box-shadow: 0 4px 14px rgba(255, 196, 0, 0.35) !important;
+}
+
+/* Section Content Cards */
+html[data-theme="dark"] .student-details-modal .modal-section-card {
+    background: rgba(30, 48, 94, 0.75) !important;
+    border: 1px solid rgba(113, 151, 255, 0.25) !important;
+    border-radius: 14px !important;
+    color: #F5F7FF !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-section-title {
+    color: #FFC400 !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Detail Pills / Boxes */
+html[data-theme="dark"] .student-details-modal .modal-detail-pill {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(113, 151, 255, 0.18) !important;
+    border-radius: 10px !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-detail-pill:hover {
+    background: rgba(255, 255, 255, 0.09) !important;
+    border-color: rgba(75, 155, 255, 0.35) !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-detail-label {
+    color: #9EACD0 !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-detail-value {
+    color: #F5F7FF !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-detail-value.highlight-gold {
+    color: #FFC400 !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-detail-value.highlight-cyan {
+    color: #38BDF8 !important;
+}
+
+/* Marksheets in Modal */
+html[data-theme="dark"] .student-details-modal .modal-marksheet-card {
+    background: rgba(20, 32, 65, 0.85) !important;
+    border: 1px solid rgba(113, 151, 255, 0.25) !important;
+    color: #F5F7FF !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-marksheet-card h6.text-white {
+    color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-marksheet-card span.text-white-50 {
+    color: #9EACD0 !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-marksheet-card.published {
+    border-color: #10B981 !important;
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.15) !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-marksheet-card.under-verification {
+    border-color: #F59E0B !important;
+}
+
+html[data-theme="dark"] .student-details-modal .modal-marksheet-card.not-uploaded {
+    opacity: 0.65;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* ==========================================================================
+   GOOGLE MAPS DIRECTIONS MODAL DUAL THEME SYSTEM
+   ========================================================================== */
+
+.dir-option-card, .dir-address-card {
+    transition: all 0.18s ease;
+    cursor: pointer;
+}
+
+/* --------------------------------------------------------------------------
+   1. LIGHT THEME DIRECTIONS MODAL
+   -------------------------------------------------------------------------- */
+html[data-theme="light"] .directions-modal .modal-content {
+    background: #FFFFFF !important;
+    border: 1px solid #D8E0EA !important;
+    border-radius: 16px !important;
+    box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18) !important;
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .directions-modal .modal-header {
+    background: #FFFFFF !important;
+    border-bottom: 1px solid #D8E0EA !important;
+    padding: 16px 20px !important;
+}
+
+html[data-theme="light"] .directions-modal .modal-header .modal-title {
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .directions-modal .modal-header .btn-close {
+    filter: none !important;
+    opacity: 0.65;
+}
+
+html[data-theme="light"] .directions-modal .modal-header .btn-close:hover {
+    opacity: 1;
+}
+
+html[data-theme="light"] .directions-modal .modal-body {
+    background: #F8FAFC !important;
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .directions-modal .modal-footer {
+    background: #FFFFFF !important;
+    border-top: 1px solid #D8E0EA !important;
+    padding: 14px 20px !important;
+}
+
+html[data-theme="light"] .dir-option-card,
+html[data-theme="light"] .dir-address-card {
+    background: #FFFFFF !important;
+    border: 1.5px solid #D8E0EA !important;
+    color: #172033 !important;
+}
+
+html[data-theme="light"] .dir-option-card:hover,
+html[data-theme="light"] .dir-address-card:hover {
+    background: #F1F5F9 !important;
+    border-color: #CBD5E1 !important;
+}
+
+html[data-theme="light"] .dir-option-card.active,
+html[data-theme="light"] .dir-address-card.active,
+html[data-theme="light"] .dir-option-card:has(input:checked),
+html[data-theme="light"] .dir-address-card:has(input:checked) {
+    background: #FFFDF0 !important;
+    border-color: #F5B800 !important;
+    box-shadow: 0 0 0 2px rgba(245, 184, 0, 0.25) !important;
+}
+
+html[data-theme="light"] .dir-address-preview {
+    color: #667085 !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. DARK THEME DIRECTIONS MODAL
+   -------------------------------------------------------------------------- */
+html[data-theme="dark"] .directions-modal .modal-content {
+    background: #101A38 !important;
+    background: linear-gradient(135deg, #101A38 0%, #172A62 55%, #2D1854 100%) !important;
+    border: 1px solid rgba(113, 151, 255, 0.35) !important;
+    border-radius: 16px !important;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75), 0 0 35px rgba(75, 155, 255, 0.18) !important;
+    color: #F5F7FF !important;
+}
+
+html[data-theme="dark"] .directions-modal .modal-header {
+    background: linear-gradient(90deg, #123C91 0%, #472087 100%) !important;
+    border-bottom: 1px solid rgba(113, 151, 255, 0.35) !important;
+    padding: 16px 20px !important;
+}
+
+html[data-theme="dark"] .directions-modal .modal-header .modal-title {
+    color: #FFFFFF !important;
+}
+
+html[data-theme="dark"] .directions-modal .modal-header .btn-close {
+    filter: invert(1) !important;
+}
+
+html[data-theme="dark"] .directions-modal .modal-body {
+    background: #101A38 !important;
+    color: #F5F7FF !important;
+}
+
+html[data-theme="dark"] .directions-modal .modal-footer {
+    background: #0D152D !important;
+    border-top: 1px solid rgba(113, 151, 255, 0.25) !important;
+    padding: 14px 20px !important;
+}
+
+html[data-theme="dark"] .dir-option-card,
+html[data-theme="dark"] .dir-address-card {
+    background: rgba(30, 48, 94, 0.65) !important;
+    border: 1.5px solid rgba(113, 151, 255, 0.25) !important;
+    color: #F5F7FF !important;
+}
+
+html[data-theme="dark"] .dir-option-card:hover,
+html[data-theme="dark"] .dir-address-card:hover {
+    background: rgba(75, 155, 255, 0.15) !important;
+    border-color: rgba(113, 151, 255, 0.45) !important;
+}
+
+html[data-theme="dark"] .dir-option-card.active,
+html[data-theme="dark"] .dir-address-card.active,
+html[data-theme="dark"] .dir-option-card:has(input:checked),
+html[data-theme="dark"] .dir-address-card:has(input:checked) {
+    background: rgba(255, 196, 0, 0.1) !important;
+    border-color: #FFC400 !important;
+    box-shadow: 0 0 0 2px rgba(255, 196, 0, 0.25) !important;
+}
+
+html[data-theme="dark"] .dir-address-preview {
+    color: #9EACD0 !important;
+}
+
+/* ==========================================================================
+   EDIT STUDENT MODAL DUAL THEME SYSTEM
+   ========================================================================== */
+
+/* Light Theme */
+html[data-theme="light"] .edit-student-modal .modal-content {
+    background-color: #FFFFFF !important;
+    border: 1px solid #E2E8F0 !important;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
+    color: #1E293B !important;
+}
+
+html[data-theme="light"] .edit-student-modal .modal-header {
+    background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%) !important;
+    border-bottom: 2px solid #F5B800 !important;
+    color: #FFFFFF !important;
+}
+
+html[data-theme="light"] .edit-student-modal .modal-header .modal-title,
+html[data-theme="light"] .edit-student-modal .modal-header small {
+    color: #FFFFFF !important;
+}
+
+html[data-theme="light"] .edit-student-modal .modal-header .btn-close {
+    filter: invert(1) !important;
+}
+
+html[data-theme="light"] .edit-student-modal .modal-body {
+    background-color: #F8FAFC !important;
+    color: #1E293B !important;
+}
+
+html[data-theme="light"] .edit-student-modal .modal-footer {
+    background-color: #FFFFFF !important;
+    border-top: 1px solid #E2E8F0 !important;
+}
+
+html[data-theme="light"] .edit-student-modal .modal-section-card {
+    background: #FFFFFF !important;
+    border: 1px solid #E2E8F0 !important;
+    border-radius: 10px !important;
+    padding: 18px !important;
+    margin-bottom: 16px !important;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05) !important;
+}
+
+html[data-theme="light"] .edit-student-modal .modal-section-title {
+    color: #1E3A8A !important;
+    font-weight: 700 !important;
+    border-bottom: 2px solid #F5B800 !important;
+    padding-bottom: 8px !important;
+    margin-bottom: 16px !important;
+    font-size: 0.95rem !important;
+}
+
+html[data-theme="light"] .edit-student-modal .form-control,
+html[data-theme="light"] .edit-student-modal .form-select {
+    background-color: #FFFFFF !important;
+    border: 1.5px solid #CBD5E1 !important;
+    color: #0F172A !important;
+    font-weight: 500 !important;
+}
+
+html[data-theme="light"] .edit-student-modal .form-control:focus,
+html[data-theme="light"] .edit-student-modal .form-select:focus {
+    border-color: #2563EB !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
+}
+
+html[data-theme="light"] .edit-student-modal .form-label {
+    color: #1E3A8A !important;
+}
+
+html[data-theme="light"] .edit-student-modal .modal-nav-pills .nav-link {
+    background: #E2E8F0 !important;
+    color: #475569 !important;
+    font-weight: 600 !important;
+    border-radius: 8px !important;
+    margin-right: 6px !important;
+    margin-bottom: 6px !important;
+    padding: 8px 14px !important;
+    font-size: 0.85rem !important;
+    transition: all 0.2s ease !important;
+}
+
+html[data-theme="light"] .edit-student-modal .modal-nav-pills .nav-link:hover {
+    background: #CBD5E1 !important;
+    color: #0F172A !important;
+}
+
+html[data-theme="light"] .edit-student-modal .modal-nav-pills .nav-link.active {
+    background: #2563EB !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 2px 4px rgba(37, 99, 235, 0.25) !important;
+}
+
+html[data-theme="light"] .edit-student-modal .table {
+    color: #1E293B !important;
+    background-color: #FFFFFF !important;
+}
+
+html[data-theme="light"] .edit-student-modal .table thead th {
+    background-color: #F1F5F9 !important;
+    color: #1E3A8A !important;
+    border-bottom: 2px solid #CBD5E1 !important;
+}
+
+html[data-theme="light"] .edit-student-modal .table td {
+    border-color: #E2E8F0 !important;
+}
+
+/* Dark Theme */
+html[data-theme="dark"] .edit-student-modal .modal-content {
+    background-color: #0F172A !important;
+    border: 1px solid rgba(255, 196, 0, 0.35) !important;
+    color: #F8FAFC !important;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6) !important;
+}
+
+html[data-theme="dark"] .edit-student-modal .modal-header {
+    background: linear-gradient(135deg, #0A1128 0%, #172554 100%) !important;
+    border-bottom: 2px solid #FFC400 !important;
+}
+
+html[data-theme="dark"] .edit-student-modal .modal-header .btn-close {
+    filter: invert(1) !important;
+}
+
+html[data-theme="dark"] .edit-student-modal .modal-body {
+    background-color: #0B132B !important;
+    color: #F8FAFC !important;
+}
+
+html[data-theme="dark"] .edit-student-modal .modal-footer {
+    background-color: #090F21 !important;
+    border-top: 1px solid rgba(255, 196, 0, 0.2) !important;
+}
+
+html[data-theme="dark"] .edit-student-modal .modal-section-card {
+    background: rgba(30, 41, 59, 0.7) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: 10px !important;
+    padding: 18px !important;
+    margin-bottom: 16px !important;
+}
+
+html[data-theme="dark"] .edit-student-modal .modal-section-title {
+    color: #FFC400 !important;
+    font-weight: 700 !important;
+    border-bottom: 1px solid rgba(255, 196, 0, 0.3) !important;
+    padding-bottom: 8px !important;
+    margin-bottom: 16px !important;
+}
+
+html[data-theme="dark"] .edit-student-modal .form-control,
+html[data-theme="dark"] .edit-student-modal .form-select {
+    background-color: #1E293B !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    color: #F8FAFC !important;
+}
+
+html[data-theme="dark"] .edit-student-modal .form-control:focus,
+html[data-theme="dark"] .edit-student-modal .form-select:focus {
+    border-color: #FFC400 !important;
+    box-shadow: 0 0 0 3px rgba(255, 196, 0, 0.2) !important;
+}
+
+html[data-theme="dark"] .edit-student-modal .modal-nav-pills .nav-link {
+    background: #1E293B !important;
+    color: #94A3B8 !important;
+    font-weight: 600 !important;
+    border-radius: 8px !important;
+    margin-right: 6px !important;
+    margin-bottom: 6px !important;
+    padding: 8px 14px !important;
+    font-size: 0.85rem !important;
+}
+
+html[data-theme="dark"] .edit-student-modal .modal-nav-pills .nav-link:hover {
+    background: #334155 !important;
+    color: #F8FAFC !important;
+}
+
+html[data-theme="dark"] .edit-student-modal .modal-nav-pills .nav-link.active {
+    background: #FFC400 !important;
+    color: #0F172A !important;
+    font-weight: 700 !important;
+}
+
+
+

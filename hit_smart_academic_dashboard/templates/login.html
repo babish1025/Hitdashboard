@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}{{ role }} Login - HIT Smart Academic Dashboard{% endblock %}
+{% block body_class %}public-auth-page auth-login-page login-{{ role|lower }}-page{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-md-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-sm-10 col-md-8 col-lg-5 auth-container">
+            <div class="auth-card text-center">
+                <img src="{{ url_for('static', filename='images/college_logo.png') }}" alt="HITECH Logo" height="85" class="mb-3 img-fluid">
+                
+                <div>
+                    <span class="auth-badge">
+                        {% if role == 'ADMIN' %}
+                            <i class="bi bi-shield-lock-fill"></i> Administration Portal
+                        {% elif role == 'HOD' %}
+                            <i class="bi bi-building-gear"></i> Department HOD Portal
+                        {% elif role == 'FACULTY' %}
+                            <i class="bi bi-person-workspace"></i> Faculty Portal
+                        {% else %}
+                            <i class="bi bi-mortarboard-fill"></i> Student Portal
+                        {% endif %}
+                    </span>
+                </div>
+
+                <h2 class="auth-title">{{ role }} LOGIN</h2>
+                <p class="auth-subtitle">Hindusthan Institute of Technology</p>
+
+                <form method="POST" id="loginForm">
+                    <div class="mb-3 text-start">
+                        <label class="form-label">
+                            {% if role == 'STUDENT' %}
+                                Register Number
+                            {% elif role in ['FACULTY', 'HOD'] %}
+                                Faculty ID
+                            {% else %}
+                                Admin Username
+                            {% endif %}
+                        </label>
+                        <input type="text" name="username" id="usernameInput" class="form-control" placeholder="{% if role == 'STUDENT' %}e.g. 25CSE001{% elif role in ['FACULTY', 'HOD'] %}e.g. FAC001{% else %}admin{% endif %}" required autofocus autocomplete="username">
+                    </div>
+
+                    <div class="mb-4 text-start">
+                        <label class="form-label d-flex justify-content-between align-items-center">
+                            <span>Password</span>
+                        </label>
+                        <div class="password-input-group">
+                            <input type="password" name="password" id="passwordInput" class="form-control" placeholder="Enter your password" required autocomplete="current-password">
+                            <button type="button" class="password-toggle-btn" id="passwordToggleBtn" aria-label="Toggle password visibility" title="Show / Hide Password">
+                                <i class="bi bi-eye" id="passwordToggleIcon"></i>
+                            </button>
+                        </div>
+                        {% if role == 'STUDENT' %}
+                        <div class="auth-helper-note">
+                            <i class="bi bi-info-circle-fill me-1 text-warning"></i> 
+                            Initial password format: <code>HIT</code> + last 4 digits of registered WhatsApp number (e.g., <code>HIT3210</code>).
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <button type="submit" class="btn btn-gold w-100 mb-4" id="loginSubmitBtn">
+                        <span>LOG IN</span> <i class="bi bi-box-arrow-in-right ms-1"></i>
+                    </button>
+                </form>
+
+                <div class="text-center pt-2 border-top border-light-subtle">
+                    <a href="{{ url_for('auth.landing') }}" class="auth-back-link">
+                        <i class="bi bi-arrow-left"></i> Back to Role Selection
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Password visibility toggle
+    const toggleBtn = document.getElementById('passwordToggleBtn');
+    const passwordInput = document.getElementById('passwordInput');
+    const toggleIcon = document.getElementById('passwordToggleIcon');
+
+    if (toggleBtn && passwordInput && toggleIcon) {
+        toggleBtn.addEventListener('click', function() {
+            const isPassword = passwordInput.getAttribute('type') === 'password';
+            passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
+            toggleIcon.className = isPassword ? 'bi bi-eye-slash' : 'bi bi-eye';
+        });
+    }
+
+    // Submit button loading state
+    const form = document.getElementById('loginForm');
+    const submitBtn = document.getElementById('loginSubmitBtn');
+    if (form && submitBtn) {
+        form.addEventListener('submit', function() {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Authenticating...';
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Role Selection - HIT Smart Academic Dashboard{% endblock %}
+{% block body_class %}public-auth-page role-selection-page{% endblock %}
+
+{% block content %}
+<div class="container py-4 py-md-5">
+    <div class="landing-header text-center mb-4 mb-md-5">
+        <h1 class="display-5 fw-bold mb-2">Hindusthan Institute of Technology</h1>
+        <p class="lead mb-3">HIT Smart Academic Dashboard | Command &amp; Intelligence System</p>
+        <h3 class="h4 mt-4">Who are you? Select your portal to log in:</h3>
+    </div>
+
+    <div class="row g-4 justify-content-center">
+        <!-- ADMIN Role -->
+        <div class="col-12 col-sm-6 col-lg-3 role-card-item">
+            <a href="{{ url_for('auth.login', role='ADMIN') }}" class="role-card-link" aria-label="Log in as Administrator">
+                <div class="role-card role-card--admin">
+                    <div class="role-icon role-icon--admin"><i class="bi bi-shield-lock-fill"></i></div>
+                    <h3 class="role-title">ADMIN</h3>
+                    <p class="role-desc">College-Wide Management &amp; Control Center</p>
+                    <span class="role-card-arrow">Login Portal <i class="bi bi-arrow-right"></i></span>
+                </div>
+            </a>
+        </div>
+
+        <!-- HOD Role -->
+        <div class="col-12 col-sm-6 col-lg-3 role-card-item">
+            <a href="{{ url_for('auth.login', role='HOD') }}" class="role-card-link" aria-label="Log in as Head of Department">
+                <div class="role-card role-card--hod">
+                    <div class="role-icon role-icon--hod"><i class="bi bi-building-gear"></i></div>
+                    <h3 class="role-title">HOD</h3>
+                    <p class="role-desc">Head of Departmental Analytics &amp; Control</p>
+                    <span class="role-card-arrow">Login Portal <i class="bi bi-arrow-right"></i></span>
+                </div>
+            </a>
+        </div>
+
+        <!-- FACULTY Role -->
+        <div class="col-12 col-sm-6 col-lg-3 role-card-item">
+            <a href="{{ url_for('auth.login', role='FACULTY') }}" class="role-card-link" aria-label="Log in as Faculty">
+                <div class="role-card role-card--faculty">
+                    <div class="role-icon role-icon--faculty"><i class="bi bi-person-workspace"></i></div>
+                    <h3 class="role-title">FACULTY</h3>
+                    <p class="role-desc">Daily Attendance, Marks &amp; Teaching Hub</p>
+                    <span class="role-card-arrow">Login Portal <i class="bi bi-arrow-right"></i></span>
+                </div>
+            </a>
+        </div>
+
+        <!-- STUDENT Role -->
+        <div class="col-12 col-sm-6 col-lg-3 role-card-item">
+            <a href="{{ url_for('auth.login', role='STUDENT') }}" class="role-card-link" aria-label="Log in as Student">
+                <div class="role-card role-card--student">
+                    <div class="role-icon role-icon--student"><i class="bi bi-mortarboard-fill"></i></div>
+                    <h3 class="role-title">STUDENT</h3>
+                    <p class="role-desc">Register Number Personal Academic View</p>
+                    <span class="role-card-arrow">Login Portal <i class="bi bi-arrow-right"></i></span>
+                </div>
+            </a>
+        </div>
+    </div>
+</div>
+
+{# Role-specific card accent styles scoped to the landing page only #}
+<style>
+/* Admin card — gold top accent (matching Admin dashboard) */
+.public-auth-page .role-card--admin {
+    border-top: 3px solid #FFB703;
+}
+.public-auth-page .role-card--admin:hover {
+    border-color: #FFB703;
+    box-shadow: 0 18px 42px rgba(255, 183, 3, 0.30), 0 0 0 1px #FFB703;
+}
+.public-auth-page .role-icon--admin {
+    color: #FFB703;
+    background: rgba(255, 183, 3, 0.12);
+    border-color: rgba(255, 183, 3, 0.40);
+}
+.public-auth-page .role-card--admin:hover .role-icon--admin {
+    background: rgba(255, 183, 3, 0.22);
+    color: #D4A017;
+}
+
+/* HOD card — gold + green top accent (matching HOD dashboard kpi-border-green highlights) */
+.public-auth-page .role-card--hod {
+    border-top: 3px solid #10B981;
+}
+.public-auth-page .role-card--hod:hover {
+    border-color: #10B981;
+    box-shadow: 0 18px 42px rgba(16, 185, 129, 0.25), 0 0 0 1px #10B981;
+}
+.public-auth-page .role-icon--hod {
+    color: #10B981;
+    background: rgba(16, 185, 129, 0.10);
+    border-color: rgba(16, 185, 129, 0.35);
+}
+.public-auth-page .role-card--hod:hover .role-icon--hod {
+    background: rgba(16, 185, 129, 0.20);
+    color: #059669;
+}
+
+/* Faculty card — blue top accent (matching Faculty dashboard kpi-border-blue) */
+.public-auth-page .role-card--faculty {
+    border-top: 3px solid #3B82F6;
+}
+.public-auth-page .role-card--faculty:hover {
+    border-color: #3B82F6;
+    box-shadow: 0 18px 42px rgba(59, 130, 246, 0.25), 0 0 0 1px #3B82F6;
+}
+.public-auth-page .role-icon--faculty {
+    color: #3B82F6;
+    background: rgba(59, 130, 246, 0.10);
+    border-color: rgba(59, 130, 246, 0.35);
+}
+.public-auth-page .role-card--faculty:hover .role-icon--faculty {
+    background: rgba(59, 130, 246, 0.20);
+    color: #2563EB;
+}
+
+/* Student card — purple top accent (matching Student dashboard purple kpi cards) */
+.public-auth-page .role-card--student {
+    border-top: 3px solid #8B5CF6;
+}
+.public-auth-page .role-card--student:hover {
+    border-color: #8B5CF6;
+    box-shadow: 0 18px 42px rgba(139, 92, 246, 0.28), 0 0 0 1px #8B5CF6;
+}
+.public-auth-page .role-icon--student {
+    color: #8B5CF6;
+    background: rgba(139, 92, 246, 0.10);
+    border-color: rgba(139, 92, 246, 0.35);
+}
+.public-auth-page .role-card--student:hover .role-icon--student {
+    background: rgba(139, 92, 246, 0.20);
+    color: #7C3AED;
+}
+
+/* Role card arrow colors per role */
+.public-auth-page .role-card--admin .role-card-arrow { color: #D4AF37; }
+.public-auth-page .role-card--hod .role-card-arrow { color: #059669; }
+.public-auth-page .role-card--faculty .role-card-arrow { color: #2563EB; }
+.public-auth-page .role-card--student .role-card-arrow { color: #7C3AED; }
+</style>
+{% endblock %}
+

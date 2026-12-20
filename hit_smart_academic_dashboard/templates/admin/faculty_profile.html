@@ -1,0 +1,307 @@
+{% extends "base.html" %}
+
+{% block title %}Faculty Profile - {{ faculty.name }} - HIT Smart Academic Dashboard{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-12 d-flex justify-content-between align-items-center">
+        <div>
+            <h3 class="fw-bold text-white mb-1"><i class="bi bi-person-lines-fill text-warning me-2"></i> Faculty Profile</h3>
+            <p class="text-white-50 mb-0">{{ faculty.department.name }} · {{ faculty.faculty_id_code }}</p>
+        </div>
+        <div>
+            <a href="{{ url_for('admin.faculty') }}" class="btn btn-outline-warning">
+                <i class="bi bi-arrow-left me-1"></i> Back to Faculty Roster
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Left Column: Profile Card matching Screenshot 1 -->
+    <div class="col-lg-4">
+        <div class="profile-main-card text-center">
+            {% if faculty.photo_path %}
+                <img src="{{ url_for('static', filename=faculty.photo_path) }}" class="rounded-4 img-fluid mb-3 border border-secondary" style="max-height: 220px; object-fit: cover;" alt="{{ faculty.name }}">
+            {% else %}
+                <div class="rounded-4 bg-light text-secondary d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 140px; height: 140px; font-size: 3.5rem; font-weight: bold;">
+                    {{ faculty.name[:1]|upper }}
+                </div>
+            {% endif %}
+
+            <h4 class="fw-bold text-dark mb-1">{{ faculty.name }}</h4>
+            <div class="text-secondary fw-bold mb-2">{{ faculty.faculty_id_code }}</div>
+            <span class="badge {% if faculty.is_hod %}bg-success{% else %}bg-primary{% endif %} fs-6 mb-3">
+                {{ faculty.designation }}
+            </span>
+
+            <div class="p-3 bg-light rounded-3 mb-3 text-start">
+                <div class="small text-secondary mb-1"><strong>Department:</strong> {{ faculty.department.name }} ({{ faculty.department.code }})</div>
+                <div class="small text-secondary mb-1"><strong>Username:</strong> {{ faculty.user.username if faculty.user else faculty.faculty_id_code }}</div>
+                <div class="small text-secondary mb-1"><strong>Status:</strong> <span class="badge {% if faculty.is_active %}bg-success{% else %}bg-danger{% endif %}">{% if faculty.is_active %}Active Account{% else %}Inactive{% endif %}</span></div>
+                <div class="small text-secondary mb-1"><strong>Account Role:</strong> {{ faculty.user.role.name if faculty.user else 'FACULTY' }}</div>
+                <div class="small text-secondary"><strong>Last Login:</strong> {{ faculty.user.last_login.strftime('%d %b %Y, %H:%M') if faculty.user and faculty.user.last_login else 'Never' }}</div>
+            </div>
+
+            <div class="d-grid gap-2 mb-3">
+                <form method="POST" action="{{ url_for('admin.toggle_faculty_by_id', faculty_id=faculty.id) }}">
+                    <button type="submit" class="btn btn-sm {% if faculty.is_active %}btn-outline-warning{% else %}btn-success{% endif %} w-100">
+                        <i class="bi {% if faculty.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %} me-1"></i>
+                        {% if faculty.is_active %}Deactivate Account{% else %}Activate Account{% endif %}
+                    </button>
+                </form>
+                <form method="POST" action="{{ url_for('admin.reset_faculty_pass', faculty_id=faculty.id) }}" onsubmit="return confirm('Reset password for {{ faculty.name }}?');">
+                    <button type="submit" class="btn btn-sm btn-outline-primary w-100">
+                        <i class="bi bi-key me-1"></i> Reset Password
+                    </button>
+                </form>
+            </div>
+
+            {% if faculty.whatsapp or faculty.mobile %}
+            <a href="https://wa.me/91{{ faculty.whatsapp or faculty.mobile }}" target="_blank" class="btn-whatsapp-custom text-decoration-none mb-3">
+                <i class="bi bi-whatsapp me-2 fs-5"></i> WhatsApp
+            </a>
+            {% endif %}
+
+            <!-- Upload / Replace Photo Form -->
+            <div class="border-top pt-3 text-start">
+                <label class="form-label small fw-bold text-secondary text-uppercase">Update Profile Photo</label>
+                <form method="POST" action="{{ url_for('admin.profiles') }}" enctype="multipart/form-data">
+                    <input type="hidden" name="action" value="photo">
+                    <input type="hidden" name="target_type" value="faculty">
+                    <input type="hidden" name="target_id" value="{{ faculty.id }}">
+                    <div class="input-group mb-2">
+                        <input type="file" name="photo" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp" required>
+                        <button type="submit" class="btn btn-sm btn-primary">Upload</button>
+                    </div>
+                </form>
+                {% if faculty.photo_path %}
+                <form method="POST" action="{{ url_for('admin.profiles') }}">
+                    <input type="hidden" name="action" value="remove_photo">
+                    <input type="hidden" name="target_type" value="faculty">
+                    <input type="hidden" name="target_id" value="{{ faculty.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger w-100" onclick="return confirm('Remove profile photo?');">
+                        <i class="bi bi-trash me-1"></i> Remove Photo
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Pill-structured Information Sections matching Screenshot 1 -->
+    <div class="col-lg-8">
+        <!-- Personal Information Section -->
+        <div class="profile-main-card">
+            <div class="profile-section-title">Personal Information</div>
+            <div class="row g-2">
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">DATE OF BIRTH</div>
+                        <div class="profile-pill-value">{{ faculty.dob.strftime('%d-%m-%Y') if faculty.dob else '14-05-1982' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">GENDER</div>
+                        <div class="profile-pill-value">{{ (faculty.gender or 'MALE')|upper }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">BLOOD GROUP</div>
+                        <div class="profile-pill-value">{{ faculty.blood_group or 'O+' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">EMAIL</div>
+                        <div class="profile-pill-value">{{ faculty.email }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">MOBILE NUMBER</div>
+                        <div class="profile-pill-value">{{ faculty.mobile }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">WHATSAPP / PERSONAL NO</div>
+                        <div class="profile-pill-value">{{ faculty.whatsapp or faculty.mobile }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Professional Information Section -->
+        <div class="profile-main-card">
+            <div class="profile-section-title">Professional Information</div>
+            <div class="row g-2">
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">DEPARTMENT</div>
+                        <div class="profile-pill-value">{{ faculty.department.name }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">DESIGNATION</div>
+                        <div class="profile-pill-value">{{ faculty.designation }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">QUALIFICATION</div>
+                        <div class="profile-pill-value">{{ faculty.qualification or 'M.E., Ph.D.' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">SPECIALIZATION</div>
+                        <div class="profile-pill-value">{{ faculty.specialization or 'Computer Science' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">EXPERIENCE</div>
+                        <div class="profile-pill-value">{{ faculty.experience or '8 Years' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">JOINING DATE</div>
+                        <div class="profile-pill-value">{{ faculty.joining_date.strftime('%d-%m-%Y') if faculty.joining_date else '01-06-2020' }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contact Information Section -->
+        <div class="profile-main-card">
+            <div class="profile-section-title">Contact & Communication</div>
+            <div class="row g-2">
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">DISTRICT</div>
+                        <div class="profile-pill-value">{{ faculty.district or 'Coimbatore' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">STATE</div>
+                        <div class="profile-pill-value">{{ faculty.state or 'Tamil Nadu' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">PINCODE</div>
+                        <div class="profile-pill-value">{{ faculty.pincode or '641032' }}</div>
+                    </div>
+                </div>
+                <div class="col-sm-6">
+                    <div class="profile-pill-item">
+                        <div class="profile-pill-label">COMMUNICATION ADDRESS</div>
+                        <div class="profile-pill-value">{{ faculty.communication_address or (faculty.address or 'HITECH Faculty Quarters, Coimbatore') }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Academic Information Section -->
+        <div class="profile-main-card" id="subjectAssignments">
+            <div class="profile-section-title">Assigned Subjects &amp; Classes</div>
+            {% if faculty.assignments %}
+            <div class="table-responsive mb-3">
+                <table class="table table-bordered table-striped align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Subject Code</th>
+                            <th>Subject Name</th>
+                            <th>Year &amp; Section</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for asg in faculty.assignments %}
+                        <tr>
+                            <td><span class="badge bg-dark">{{ asg.subject.code }}</span></td>
+                            <td class="fw-bold">{{ asg.subject.name }}</td>
+                            <td>{{ asg.year.year_name }} · Sec {{ asg.section.section_name }}</td>
+                            <td>
+                                <form method="POST" action="{{ url_for('admin.remove_subject_from_faculty', assignment_id=asg.id) }}" class="d-inline" onsubmit="return confirm('Remove this subject assignment?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-secondary mb-3">No explicit subject assignments yet. Add an assignment below.</p>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('admin.assign_subject_to_faculty', faculty_id=faculty.id) }}" class="row g-2 align-items-end border-top pt-3">
+                <div class="col-md-5">
+                    <label class="form-label small fw-bold text-secondary">Subject</label>
+                    <select name="subject_id" class="form-select form-select-sm" required>
+                        {% for sub in all_subjects %}
+                        <option value="{{ sub.id }}">{{ sub.code }} - {{ sub.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold text-secondary">Year</label>
+                    <select name="year_id" class="form-select form-select-sm" required>
+                        {% for y in years %}
+                        <option value="{{ y.id }}">{{ y.year_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-secondary">Section</label>
+                    <select name="section_id" class="form-select form-select-sm" required>
+                        {% for s in sections %}
+                        <option value="{{ s.id }}">Sec {{ s.section_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-sm btn-primary w-100"><i class="bi bi-plus-circle me-1"></i> Assign</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="profile-main-card">
+            <div class="profile-section-title">Department Subjects Catalog</div>
+            {% if subjects %}
+            <div class="table-responsive">
+                <table class="table table-bordered table-striped align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Subject Code</th>
+                            <th>Subject Name</th>
+                            <th>Semester</th>
+                            <th>Credits</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sub in subjects %}
+                        <tr>
+                            <td><span class="badge bg-dark">{{ sub.code }}</span></td>
+                            <td class="fw-bold">{{ sub.name }}</td>
+                            <td>Semester {{ sub.semester }}</td>
+                            <td>{{ sub.credits }} Credits</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-secondary mb-0">No active subjects in this department.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

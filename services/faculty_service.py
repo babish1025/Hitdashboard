@@ -287,7 +287,11 @@ def toggle_faculty(faculty_id):
     return True, f"Faculty {faculty.name} {status_str} successfully."
 
 def delete_faculty(faculty_id):
-    """Safe deletion of faculty member if no crucial foreign keys exist, otherwise deactivate."""
+    """Permanently delete a faculty member and their dependent records."""
+    from database.models import (
+        FacultySubjectAssignment, AttendanceSession, Timetable,
+        Announcement, Assignment
+    )
     faculty = Faculty.query.get(faculty_id)
     if not faculty:
         return False, "Faculty member not found."
@@ -296,12 +300,16 @@ def delete_faculty(faculty_id):
     name = faculty.name
     user_id = faculty.user_id
 
-    # If HOD of a department, clear the assignment first
-    dept = Department.query.filter_by(hod_faculty_id=faculty.id).first()
-    if dept:
-        dept.hod_faculty_id = None
-
     try:
+        # Clear HOD assignment if any
+        Department.query.filter_by(hod_faculty_id=faculty.id).update({'hod_faculty_id': None})
+        # Clear or delete dependent records
+        Announcement.query.filter_by(faculty_id=faculty.id).update({'faculty_id': None})
+        FacultySubjectAssignment.query.filter_by(faculty_id=faculty.id).delete()
+        AttendanceSession.query.filter_by(faculty_id=faculty.id).delete()
+        Timetable.query.filter_by(faculty_id=faculty.id).delete()
+        Assignment.query.filter_by(faculty_id=faculty.id).delete()
+
         db.session.delete(faculty)
         db.session.commit()
         if user_id:
@@ -311,14 +319,9 @@ def delete_faculty(faculty_id):
                 db.session.commit()
         log_action('DELETE_FACULTY', f"Deleted Faculty {code} ({name})")
         return True, f"Faculty {name} deleted successfully."
-    except Exception:
+    except Exception as e:
         db.session.rollback()
-        faculty.is_active = False
-        if faculty.user:
-            faculty.user.is_active = False
-        db.session.commit()
-        log_action('DEACTIVATE_FACULTY', f"Deactivated Faculty {code} due to existing academic records.")
-        return True, f"Faculty {name} has existing academic records, so account was deactivated instead."
+        return False, f"Failed to delete faculty {name}: {str(e)}"
 
 def get_filtered_faculty(dept_id=None, search_query=None, is_hod_only=False, is_active_only=False):
     query = Faculty.query

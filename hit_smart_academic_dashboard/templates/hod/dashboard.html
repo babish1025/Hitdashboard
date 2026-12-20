@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+
+{% block title %}HOD Dashboard - {{ department.code }} - HIT Smart Academic Dashboard{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="fw-bold text-warning mb-1"><i class="bi bi-star-fill text-warning me-2"></i> HOD Command Center · {{ department.code }}</h2>
+            <p class="text-white-50 mb-0">{{ department.name }} — Department Overview & Analytics</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('hod.students') }}" class="btn btn-gold"><i class="bi bi-people-fill me-1"></i> Department Students</a>
+            <a href="{{ url_for('hod.faculty') }}" class="btn btn-outline-warning"><i class="bi bi-person-workspace me-1"></i> Faculty</a>
+            <a href="{{ url_for('hod.gps') }}" class="btn btn-outline-info"><i class="bi bi-geo-alt-fill me-1"></i> College GPS</a>
+        </div>
+    </div>
+</div>
+
+<!-- Department KPI Metrics (Matching Screenshot 3 Style with Colored Top Borders) -->
+<div class="row g-3 mb-4">
+    <!-- 1. Total Students -->
+    <div class="col-md-4 col-lg-2">
+        <a href="{{ url_for('hod.students') }}" class="text-decoration-none d-block h-100" aria-label="Total Students: {{ total_students }}. Click to view Department Students.">
+            <div class="kpi-card kpi-border-yellow kpi-clickable h-100" role="button" tabindex="0" title="Click to view Department Students">
+                <div class="kpi-label">TOTAL STUDENTS</div>
+                <div class="kpi-value text-white">{{ total_students }}</div>
+                <div class="kpi-sub">Active in {{ department.code }}</div>
+            </div>
+        </a>
+    </div>
+    <!-- 2. Department Faculty -->
+    <div class="col-md-4 col-lg-2">
+        <a href="{{ url_for('hod.faculty') }}" class="text-decoration-none d-block h-100" aria-label="Department Faculty: {{ total_faculty }}. Click to view Department Faculty.">
+            <div class="kpi-card kpi-border-blue kpi-clickable h-100" role="button" tabindex="0" title="Click to view Department Faculty">
+                <div class="kpi-label">DEPT FACULTY</div>
+                <div class="kpi-value text-white">{{ total_faculty }}</div>
+                <div class="kpi-sub">Academic staff</div>
+            </div>
+        </a>
+    </div>
+    <!-- 3. Average Attendance -->
+    <div class="col-md-4 col-lg-2">
+        <a href="{{ url_for('hod.students') }}" class="text-decoration-none d-block h-100" aria-label="Average Attendance: {{ '%.1f'|format(avg_attendance) }}%. Click to view Department Students.">
+            <div class="kpi-card kpi-border-blue kpi-clickable h-100" role="button" tabindex="0" title="Click to view Department Students">
+                <div class="kpi-label">AVG ATTENDANCE</div>
+                <div class="kpi-value text-info">{{ "%.1f"|format(avg_attendance) }}%</div>
+                <div class="kpi-sub">HIT target: 75%</div>
+            </div>
+        </a>
+    </div>
+    <!-- 4. Average CGPA -->
+    <div class="col-md-4 col-lg-2">
+        <a href="{{ url_for('hod.students', sort_by='cgpa_desc') }}" class="text-decoration-none d-block h-100" aria-label="Average CGPA: {{ '%.2f'|format(avg_cgpa) }}. Click to view Students sorted by CGPA.">
+            <div class="kpi-card kpi-border-green kpi-clickable h-100" role="button" tabindex="0" title="Click to view Students sorted by CGPA">
+                <div class="kpi-label">AVG CGPA</div>
+                <div class="kpi-value text-success">{{ "%.2f"|format(avg_cgpa) }}</div>
+                <div class="kpi-sub">Scale of 10.0</div>
+            </div>
+        </a>
+    </div>
+    <!-- 5. Low Attendance -->
+    <div class="col-md-4 col-lg-2">
+        <a href="{{ url_for('hod.students', filter_type='low_attn') }}" class="text-decoration-none d-block h-100" aria-label="Low Attendance: {{ low_att_count }}. Click to filter students with attendance below 75 percent.">
+            <div class="kpi-card kpi-border-red kpi-clickable h-100" role="button" tabindex="0" title="Click to view students with attendance below 75%">
+                <div class="kpi-label">LOW ATTENDANCE</div>
+                <div class="kpi-value text-danger">{{ low_att_count }}</div>
+                <div class="kpi-sub">Under 75% target</div>
+            </div>
+        </a>
+    </div>
+    <!-- 6. High CGPA -->
+    <div class="col-md-4 col-lg-2">
+        <a href="{{ url_for('hod.students', filter_type='high_cgpa') }}" class="text-decoration-none d-block h-100" aria-label="High CGPA: {{ high_cgpa_count }}. Click to filter students with CGPA 8.5 or higher.">
+            <div class="kpi-card kpi-border-green kpi-clickable h-100" role="button" tabindex="0" title="Click to view distinction pace students (CGPA &ge; 8.5)">
+                <div class="kpi-label">HIGH CGPA (&ge;8.5)</div>
+                <div class="kpi-value text-success">{{ high_cgpa_count }}</div>
+                <div class="kpi-sub">Distinction pace</div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Student Leave Requests -->
+    <div class="col-lg-6">
+        <div class="glass-card p-4 h-100">
+            <h5 class="fw-bold text-warning mb-3"><i class="bi bi-envelope-paper-fill me-2"></i> Student Leave Requests</h5>
+            {% if leave_requests %}
+                <div class="list-group">
+                    {% for l in leave_requests %}
+                    <div class="list-group-item bg-dark text-white border-secondary mb-2 rounded">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <h6 class="fw-bold text-warning mb-0">{{ l.student.name }} ({{ l.student.register_no }})</h6>
+                            <span class="badge {% if l.status == 'APPROVED' %}bg-success{% elif l.status == 'REJECTED' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                                {{ l.status }}
+                            </span>
+                        </div>
+                        <div class="small text-white-50 mb-2">
+                            <strong>Dates:</strong> {{ l.from_date.strftime('%d-%m-%Y') }} to {{ l.to_date.strftime('%d-%m-%Y') }} | <strong>Reason:</strong> {{ l.reason }}
+                        </div>
+                        {% if l.status == 'PENDING' %}
+                        <form method="POST" action="{{ url_for('hod.leave_action', leave_id=l.id) }}" class="d-flex gap-2">
+                            <button type="submit" name="action" value="APPROVE" class="btn btn-sm btn-success flex-grow-1">Approve</button>
+                            <button type="submit" name="action" value="REJECT" class="btn btn-sm btn-danger flex-grow-1">Reject</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="text-white-50 mb-0">No active leave requests for {{ department.code }}.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Department Faculty Overview -->
+    <div class="col-lg-6">
+        <div class="glass-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold text-warning mb-0"><i class="bi bi-person-workspace me-2"></i> Department Faculty</h5>
+                <a href="{{ url_for('hod.faculty') }}" class="btn btn-sm btn-outline-warning">View All</a>
+            </div>
+            <ul class="list-group list-group-flush">
+                {% for f in faculty_members[:6] %}
+                <li class="list-group-item bg-transparent text-white border-secondary d-flex justify-content-between align-items-center px-0 py-2">
+                    <div>
+                        <span class="fw-bold">{{ f.name }}</span>
+                        <small class="text-white-50 d-block">{{ f.faculty_id_code }} · {{ f.email }}</small>
+                    </div>
+                    <span class="badge bg-secondary">{{ f.designation }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

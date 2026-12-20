@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}{{ department.code }} - {{ year.year_name }} (Sec {{ section.section_name }}) - HOD Command Center{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12 d-flex justify-content-between align-items-center">
+        <div>
+            <h3 class="fw-bold text-warning mb-0"><i class="bi bi-diagram-3-fill me-2"></i> {{ department.code }} — {{ year.year_name }} (Section {{ section.section_name }})</h3>
+            <p class="text-white-50 mb-0">HOD Dedicated Class Command Center</p>
+        </div>
+        <a href="{{ url_for('hod.dashboard') }}" class="btn btn-outline-warning btn-sm"><i class="bi bi-arrow-left me-1"></i> Back to Year Overview</a>
+    </div>
+</div>
+
+<!-- Class KPI Cards -->
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="glass-card p-4 text-center">
+            <small class="text-white-50 d-block">Class Enrolled</small>
+            <h2 class="fw-bold text-warning mb-0">{{ total_students }}</h2>
+            <small class="text-success">Active Roster</small>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="glass-card p-4 text-center">
+            <small class="text-white-50 d-block">Class Avg Attendance</small>
+            <h2 class="fw-bold text-success mb-0">{{ avg_att }}%</h2>
+            <small class="text-white-50">Recalculated</small>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="glass-card p-4 text-center">
+            <small class="text-white-50 d-block">Assigned Faculty</small>
+            <h2 class="fw-bold text-info mb-0">{{ faculty_count }}</h2>
+            <small class="text-white-50">Instructors</small>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="glass-card p-4 text-center">
+            <small class="text-white-50 d-block">Discontinued</small>
+            <h2 class="fw-bold text-danger mb-0">{{ disc_count }}</h2>
+            <small class="text-white-50">Excluded from roster</small>
+        </div>
+    </div>
+</div>
+
+<!-- Class Student Roster Table -->
+<div class="glass-card p-4">
+    <h5 class="fw-bold text-warning mb-3">Class Roster & Academic Status</h5>
+    <table class="table table-custom align-middle">
+        <thead>
+            <tr>
+                <th>Profile</th>
+                <th>Register No</th>
+                <th>Name</th>
+                <th>Status</th>
+                <th>Attendance %</th>
+                <th>CGPA</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in students %}
+            <tr>
+                <td>
+                    {% if s.photo_path %}
+                        <img src="{{ url_for('static', filename=s.photo_path) }}" class="rounded-circle border border-warning" width="36" height="36" alt="{{ s.name }}">
+                    {% else %}
+                        <div class="rounded-circle bg-warning text-dark fw-bold d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
+                            {{ s.name[:2]|upper }}
+                        </div>
+                    {% endif %}
+                </td>
+                <td><span class="badge bg-warning text-dark fw-bold">{{ s.register_no }}</span></td>
+                <td class="fw-semibold">{{ s.name }}</td>
+                <td>
+                    {% if s.is_discontinued %}
+                        <span class="badge bg-danger">Discontinued</span>
+                    {% else %}
+                        <span class="badge bg-success">Active</span>
+                    {% endif %}
+                </td>
+                <td class="fw-bold text-info">{{ s.att_pct if s.att_pct else '100.0' }}%</td>
+                <td class="fw-bold text-warning">{{ s.cgpa }}</td>
+                <td>
+                    <a href="https://wa.me/91{{ s.parents.father_whatsapp if s.parents else '9876543210' }}" target="_blank" class="btn btn-sm btn-outline-success me-1">
+                        <i class="bi bi-whatsapp"></i>
+                    </a>
+                    {% set comm_a = namespace(val=None) %}
+                    {% set perm_a = namespace(val=None) %}
+                    {% for a in s.addresses %}
+                        {% if a.address_type == 'COMMUNICATION' %}{% set comm_a.val = a %}{% endif %}
+                        {% if a.address_type == 'PERMANENT' %}{% set perm_a.val = a %}{% endif %}
+                    {% endfor %}
+                    {% if comm_a.val or perm_a.val %}
+                    <button type="button" class="btn btn-sm btn-outline-warning" 
+                            onclick='openHodStudentDirections({{ s.name|tojson }}, {{ s.register_no|tojson }}, {{ {"door": comm_a.val.door_no, "street": comm_a.val.street, "area": comm_a.val.area, "village": comm_a.val.village, "city": comm_a.val.city, "taluk": comm_a.val.taluk, "district": comm_a.val.district, "state": comm_a.val.state, "pincode": comm_a.val.pincode}|tojson if comm_a.val else "null" }}, {{ {"door": perm_a.val.door_no, "street": perm_a.val.street, "area": perm_a.val.area, "village": perm_a.val.village, "city": perm_a.val.city, "taluk": perm_a.val.taluk, "district": perm_a.val.district, "state": perm_a.val.state, "pincode": perm_a.val.pincode}|tojson if perm_a.val else "null" }})'>
+                        <i class="bi bi-geo-alt-fill me-1"></i> Directions
+                    </button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="7" class="text-center text-white-50 py-4">No students enrolled in this section yet.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openHodStudentDirections(name, reg, comm, perm) {
+    if (window.HITDirectionsManager) {
+        window.HITDirectionsManager.openForStudent({
+            studentName: name,
+            registerNo: reg,
+            communication: comm,
+            permanent: perm
+        });
+    }
+}
+</script>
+{% endblock %}

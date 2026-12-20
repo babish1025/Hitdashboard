@@ -202,7 +202,7 @@
                         <button type="submit" class="btn btn-sm btn-outline-danger" title="Move to Trash"><i class="bi bi-trash"></i></button>
                     </form>
                 {% else %}
-                    <form method="POST" action="{{ url_for('admin.restore_student', student_id=st.id) }}">
+                    <form method="POST" action="{{ url_for('admin.restore_student_by_id', student_id=st.id) }}">
                         <button type="submit" class="btn btn-sm btn-outline-success" title="Restore Student"><i class="bi bi-arrow-counterclockwise"></i></button>
                     </form>
                 {% endif %}
@@ -236,6 +236,14 @@
                     </div>
                 </form>
             </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="col-12">
+        <div class="entity-card text-center py-5">
+            <i class="bi bi-inbox text-warning" style="font-size: 2.5rem;"></i>
+            <h5 class="text-white mt-3 mb-1">Student box is empty</h5>
+            <p class="text-white-50 mb-0">No students found for the selected filter or year.</p>
         </div>
     </div>
     {% endfor %}

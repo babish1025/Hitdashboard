@@ -153,6 +153,24 @@ def hods():
     faculty_list = Faculty.query.all()
     return render_template('admin/hods.html', hod_members=hod_members, departments=departments_list, faculty_list=faculty_list)
 
+@admin_bp.route('/hods/create', methods=['POST'])
+@login_required
+@role_required('ADMIN')
+def create_hod():
+    data = request.form.to_dict()
+    if not data.get('designation'):
+        data['designation'] = 'Head of Department'
+    fac, err = create_faculty(data)
+    if err:
+        flash(err, 'danger')
+        return redirect(url_for('admin.hods'))
+    success, msg = assign_hod(fac.id)
+    if success:
+        flash(f'New HOD {fac.name} ({fac.faculty_id_code}) created and assigned successfully.', 'success')
+    else:
+        flash(f'Faculty {fac.name} created, but HOD assignment failed: {msg}', 'warning')
+    return redirect(url_for('admin.hods'))
+
 @admin_bp.route('/assign-hod/<int:faculty_id>', methods=['POST'])
 @login_required
 @role_required('ADMIN')
@@ -256,7 +274,23 @@ def toggle_faculty_by_id(faculty_id):
 @role_required('ADMIN')
 def delete_faculty_by_id(faculty_id):
     success, msg = delete_faculty(faculty_id)
-    flash(msg, 'warning' if success else 'danger')
+    flash(msg, 'success' if success else 'danger')
+    return redirect(url_for('admin.faculty'))
+
+@admin_bp.route('/faculty/bulk-delete', methods=['POST'])
+@login_required
+@role_required('ADMIN')
+def bulk_delete_faculty():
+    faculty_ids = request.form.getlist('faculty_ids')
+    if not faculty_ids:
+        flash('No faculty members selected.', 'warning')
+        return redirect(url_for('admin.faculty'))
+    deleted_count = 0
+    for fid in faculty_ids:
+        success, _ = delete_faculty(int(fid))
+        if success:
+            deleted_count += 1
+    flash(f'Successfully deleted {deleted_count} faculty member(s).', 'success')
     return redirect(url_for('admin.faculty'))
 
 @admin_bp.route('/faculty/reset-password/<int:faculty_id>', methods=['POST'])

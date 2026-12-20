@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+
+{% block title %}HOD Management - HIT Smart Academic Dashboard{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h3 class="fw-bold text-white mb-1"><i class="bi bi-star-fill text-warning me-2"></i> Heads of Department (HOD)</h3>
+            <p class="text-white-50 mb-0">Total Appointed HODs: <span class="text-warning fw-bold">{{ hod_members|length }} HODs</span></p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-gold" data-bs-toggle="modal" data-bs-target="#createHodModal">
+                <i class="bi bi-person-plus-fill me-1"></i> Create HOD Account
+            </button>
+            <button class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#assignHodModal">
+                <i class="bi bi-person-check-fill me-1"></i> Assign Existing Faculty as HOD
+            </button>
+            <a href="{{ url_for('admin.departments') }}" class="btn btn-outline-info">
+                <i class="bi bi-building me-1"></i> Manage Departments
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- HOD Cards Grid -->
+<div class="row g-3">
+    {% for h in hod_members %}
+    <div class="col-md-6 col-lg-4">
+        <div class="entity-card d-flex flex-column justify-content-between">
+            <div>
+                <div class="d-flex align-items-center mb-3">
+                    {% if h.photo_path %}
+                        <img src="{{ url_for('static', filename=h.photo_path) }}" class="rounded-3 border border-secondary me-3" width="56" height="56" style="object-fit: cover;" alt="{{ h.name }}">
+                    {% else %}
+                        <div class="avatar-initial-box me-3" style="background: rgba(255, 183, 3, 0.15); color: var(--gold);">
+                            {{ h.name[:1]|upper }}
+                        </div>
+                    {% endif %}
+                    <div class="flex-grow-1 overflow-hidden">
+                        <h6 class="fw-bold text-white mb-0 text-truncate">{{ h.name }}</h6>
+                        <small class="text-warning d-block">{{ h.faculty_id_code }}</small>
+                        <span class="badge bg-gold text-dark fw-bold mt-1">
+                            <i class="bi bi-shield-fill me-1"></i> HEAD OF DEPARTMENT
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Department Details Box -->
+                <div class="p-3 rounded bg-dark border border-warning mb-3">
+                    <div class="small text-white-50 mb-1">
+                        <strong class="text-warning">Department:</strong> {{ h.department.name }}
+                    </div>
+                    <div class="small text-white-50 mb-1">
+                        <strong class="text-white">Dept Code:</strong> <span class="badge bg-secondary">{{ h.department.code }}</span>
+                    </div>
+                    <div class="small text-white-50 mb-1">
+                        <strong class="text-white">Qualification:</strong> {{ h.qualification or 'M.E., Ph.D.' }}
+                    </div>
+                    <div class="small text-white-50">
+                        <strong class="text-white">Experience:</strong> {{ h.experience or '12 Years' }}
+                    </div>
+                </div>
+
+                <!-- Contact Meta -->
+                <div class="small text-white-50 mb-3">
+                    <div><i class="bi bi-envelope-fill me-1 text-info"></i> {{ h.email }}</div>
+                    <div><i class="bi bi-telephone-fill me-1 text-success"></i> {{ h.mobile }}</div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="d-flex flex-wrap gap-2 pt-2 border-top border-secondary">
+                <a href="{{ url_for('admin.hod_profile', faculty_id=h.id) }}" class="btn btn-sm btn-outline-info flex-grow-1">
+                    <i class="bi bi-person-lines-fill me-1"></i> Profile
+                </a>
+                <button type="button" class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#editHodModal{{ h.id }}" title="Edit HOD Details">
+                    <i class="bi bi-pencil"></i>
+                </button>
+                <form method="POST" action="{{ url_for('admin.toggle_hod', faculty_id=h.id) }}">
+                    <button type="submit" class="btn btn-sm {% if h.is_active %}btn-outline-secondary text-warning{% else %}btn-outline-success{% endif %}" title="{% if h.is_active %}Deactivate{% else %}Activate{% endif %} Account">
+                        <i class="bi {% if h.is_active %}bi-pause-circle{% else %}bi-play-circle{% endif %}"></i>
+                    </button>
+                </form>
+                <form method="POST" action="{{ url_for('admin.reset_hod_pass', faculty_id=h.id) }}" onsubmit="return confirm('Generate a new secure temporary password for {{ h.name }}?');">
+                    <button type="submit" class="btn btn-sm btn-outline-primary" title="Reset Password">
+                        <i class="bi bi-key"></i>
+                    </button>
+                </form>
+                <form method="POST" action="{{ url_for('admin.remove_hod', faculty_id=h.id) }}" onsubmit="return confirm('Revoke HOD role from {{ h.name }}?');">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Revoke HOD Assignment">
+                        <i class="bi bi-x-circle me-1"></i> Revoke
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit HOD Modal -->
+    <div class="modal fade" id="editHodModal{{ h.id }}" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark text-white border-warning">
+                <form method="POST" action="{{ url_for('admin.edit_hod', faculty_id=h.id) }}">
+                    <div class="modal-header border-warning">
+                        <h5 class="modal-title text-warning fw-bold"><i class="bi bi-pencil-square me-2"></i> Edit HOD · {{ h.faculty_id_code }}</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label class="form-label text-warning small fw-bold">Full Name *</label>
+                                <input type="text" name="name" class="form-control bg-secondary text-white border-0" value="{{ h.name }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-warning small fw-bold">Department *</label>
+                                <select name="department_id" class="form-select bg-secondary text-white border-0" required>
+                                    {% for d in departments %}
+                                    <option value="{{ d.id }}" {% if h.department_id == d.id %}selected{% endif %}>{{ d.code }} - {{ d.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-warning small fw-bold">Designation</label>
+                                <input type="text" name="designation" class="form-control bg-secondary text-white border-0" value="{{ h.designation }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-warning small fw-bold">Email *</label>
+                                <input type="email" name="email" class="form-control bg-secondary text-white border-0" value="{{ h.email }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-warning small fw-bold">Mobile *</label>
+                                <input type="text" name="mobile" class="form-control bg-secondary text-white border-0" value="{{ h.mobile }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-warning small fw-bold">Qualification</label>
+                                <input type="text" name="qualification" class="form-control bg-secondary text-white border-0" value="{{ h.qualification or '' }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-warning small fw-bold">Experience</label>
+                                <input type="text" name="experience" class="form-control bg-secondary text-white border-0" value="{{ h.experience or '' }}">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-warning">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-warning fw-bold">Save Changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Create New HOD Modal -->
+<div class="modal fade" id="createHodModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content bg-dark text-white border-warning">
+            <form method="POST" action="{{ url_for('admin.create_hod') }}">
+                <div class="modal-header border-warning">
+                    <h5 class="modal-title text-warning fw-bold"><i class="bi bi-person-plus-fill me-2"></i> Create New HOD Account</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label text-warning small fw-bold">Employee / HOD ID *</label>
+                            <input type="text" name="faculty_id_code" class="form-control bg-secondary text-white border-0" placeholder="HOD001 / FAC010" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-warning small fw-bold">HOD Full Name *</label>
+                            <input type="text" name="name" class="form-control bg-secondary text-white border-0" placeholder="Dr. S. Kumar" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-warning small fw-bold">Department *</label>
+                            <select name="department_id" class="form-select bg-secondary text-white border-0" required>
+                                {% for d in departments %}
+                                    <option value="{{ d.id }}">{{ d.code }} - {{ d.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-warning small fw-bold">Designation</label>
+                            <input type="text" name="designation" class="form-control bg-secondary text-white border-0" value="Professor & HOD">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-warning small fw-bold">Official Email *</label>
+                            <input type="email" name="email" class="form-control bg-secondary text-white border-0" placeholder="hod@hit.edu.in" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-warning small fw-bold">Mobile Number *</label>
+                            <input type="text" name="mobile" class="form-control bg-secondary text-white border-0" placeholder="9842100010" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-warning small fw-bold">Qualification</label>
+                            <input type="text" name="qualification" class="form-control bg-secondary text-white border-0" value="M.E., Ph.D.">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-warning small fw-bold">Experience</label>
+                            <input type="text" name="experience" class="form-control bg-secondary text-white border-0" value="12 Years">
+                        </div>
+                        <div class="col-12">
+                            <div class="p-3 rounded border border-secondary bg-black bg-opacity-25">
+                                <label class="form-label text-warning small fw-bold">Login Credentials</label>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="generate_password" value="true" id="hodGenPwd" checked onchange="document.getElementById('hodCustomPwd').disabled = this.checked;">
+                                    <label class="form-check-label small text-white" for="hodGenPwd">
+                                        Auto-generate secure temporary password (recommended, force password change on first login)
+                                    </label>
+                                </div>
+                                <input type="password" name="password" id="hodCustomPwd" class="form-control bg-secondary text-white border-0" placeholder="Or enter custom initial password (min 6 chars)" disabled>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-warning">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-gold">Create HOD Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Assign HOD Modal -->
+<div class="modal fade" id="assignHodModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content bg-dark text-white border-warning">
+            <div class="modal-header border-warning">
+                <h5 class="modal-title text-warning fw-bold"><i class="bi bi-shield-plus me-2"></i> Assign Faculty as HOD</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="text-white-50 small mb-3">Select any faculty member to assign them as the Head of their respective Department. This automatically updates system RBAC and department records.</p>
+                <div class="list-group">
+                    {% for f in faculty_list %}
+                    <div class="list-group-item bg-secondary text-white border-dark d-flex justify-content-between align-items-center mb-2 rounded">
+                        <div>
+                            <h6 class="mb-0 fw-bold">{{ f.name }}</h6>
+                            <small class="text-white-50">{{ f.faculty_id_code }} · {{ f.department.code }} ({{ f.designation }})</small>
+                        </div>
+                        {% if f.is_hod %}
+                            <span class="badge bg-gold text-dark fw-bold">Current HOD</span>
+                        {% else %}
+                            <form method="POST" action="{{ url_for('admin.set_hod', faculty_id=f.id) }}">
+                                <button type="submit" class="btn btn-sm btn-warning fw-bold">Appoint HOD</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
