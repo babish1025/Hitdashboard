@@ -35,10 +35,11 @@ class Config:
     # Use PostgreSQL when configured; otherwise keep local development self-contained.
     _sqlite_dir = '/tmp' if os.environ.get('VERCEL') else os.path.abspath(os.path.dirname(__file__))
     SQLITE_URI = "sqlite:///" + os.path.join(_sqlite_dir, 'hit_academic_db.sqlite')
-    POSTGRES_URI = os.environ.get('DATABASE_URL')
+    POSTGRES_URI = os.environ.get('DATABASE_URL') or os.environ.get('POSTGRES_URL')
     SQLALCHEMY_DATABASE_URI = normalize_database_url(POSTGRES_URI or SQLITE_URI)
+    _default_fallback = 'false' if os.environ.get('VERCEL') else 'true'
     SQLITE_FALLBACK_ON_DB_ERROR = os.environ.get(
-        'SQLITE_FALLBACK_ON_DB_ERROR', 'true'
+        'SQLITE_FALLBACK_ON_DB_ERROR', _default_fallback
     ).strip().lower() in {'1', 'true', 'yes', 'on'}
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 

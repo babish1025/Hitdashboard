@@ -15,13 +15,47 @@ api_bp = Blueprint('api', __name__, url_prefix='/api')
 
 @api_bp.route('/health', methods=['GET'])
 def health_check():
-    """Health check endpoint for Vercel and uptime monitoring."""
+    """Health check endpoint with safe database identity and counts (no secrets)."""
+    from urllib.parse import urlparse
+    from flask import current_app
     from sqlalchemy import text
+    from database.models import Faculty, Department, User
+
+    uri = current_app.config.get('SQLALCHEMY_DATABASE_URI', '')
+    parsed = urlparse(uri)
+    db_host = parsed.hostname or 'local-sqlite'
+    db_name = (parsed.path or '').lstrip('/') or 'unknown'
+    engine_type = current_app.config.get('DB_ENGINE_TYPE', 'unknown')
+
     try:
         db.session.execute(text('SELECT 1'))
-        return jsonify({'status': 'ok', 'database': 'connected'}), 200
+        schema_name = 'main'
+        if 'postgresql' in uri:
+            schema_name = db.session.execute(text('SELECT current_schema()')).scalar() or 'public'
+        counts = {
+            'students': Student.query.filter_by(is_deleted=False).count(),
+            'faculty': Faculty.query.count(),
+            'hods': Faculty.query.filter_by(is_hod=True).count(),
+            'departments': Department.query.count(),
+            'active_accounts': User.query.filter_by(is_active=True).count(),
+        }
+        return jsonify({
+            'status': 'ok',
+            'database': 'connected',
+            'engine': engine_type,
+            'db_host': db_host,
+            'db_name': db_name,
+            'schema': schema_name,
+            'counts': counts,
+        }), 200
     except Exception as exc:
-        return jsonify({'status': 'error', 'database': 'disconnected', 'detail': str(exc)}), 500
+        return jsonify({
+            'status': 'error',
+            'database': 'disconnected',
+            'engine': engine_type,
+            'db_host': db_host,
+            'detail': str(exc),
+        }), 500
 
 @api_bp.route('/ai-assistant', methods=['POST'])
 @login_required
