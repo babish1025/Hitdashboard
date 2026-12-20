@@ -1,6 +1,7 @@
 import os
 import sys
 from flask import Flask, render_template, request, jsonify
+from flask_cors import CORS
 from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFProtect
 from config import Config
@@ -32,6 +33,9 @@ def create_app(config_override=None):
     app = setup_db(app)
     migrate.init_app(app, db)
     csrf.init_app(app)
+    cors_origins = [o.strip() for o in os.environ.get('CORS_ORIGINS', '').split(',') if o.strip()]
+    if cors_origins:
+        CORS(app, origins=cors_origins, supports_credentials=True)
 
     # Register Blueprints
     app.register_blueprint(auth_bp)

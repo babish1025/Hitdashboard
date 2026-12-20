@@ -12,6 +12,17 @@ from routes.documents import can_access_student
 
 api_bp = Blueprint('api', __name__, url_prefix='/api')
 
+
+@api_bp.route('/health', methods=['GET'])
+def health_check():
+    """Health check endpoint for Vercel and uptime monitoring."""
+    from sqlalchemy import text
+    try:
+        db.session.execute(text('SELECT 1'))
+        return jsonify({'status': 'ok', 'database': 'connected'}), 200
+    except Exception as exc:
+        return jsonify({'status': 'error', 'database': 'disconnected', 'detail': str(exc)}), 500
+
 @api_bp.route('/ai-assistant', methods=['POST'])
 @login_required
 def ai_assistant():
