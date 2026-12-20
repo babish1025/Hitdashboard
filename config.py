@@ -32,8 +32,9 @@ class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'hit-smart-academic-dashboard-secret-2026-superkey')
     IDENTIFIER_ENCRYPTION_KEY = os.environ.get('IDENTIFIER_ENCRYPTION_KEY') or SECRET_KEY
 
-    # Use Neon when configured; otherwise keep local development self-contained.
-    SQLITE_URI = "sqlite:///" + os.path.join(os.path.abspath(os.path.dirname(__file__)), 'hit_academic_db.sqlite')
+    # Use PostgreSQL when configured; otherwise keep local development self-contained.
+    _sqlite_dir = '/tmp' if os.environ.get('VERCEL') else os.path.abspath(os.path.dirname(__file__))
+    SQLITE_URI = "sqlite:///" + os.path.join(_sqlite_dir, 'hit_academic_db.sqlite')
     POSTGRES_URI = os.environ.get('DATABASE_URL')
     SQLALCHEMY_DATABASE_URI = normalize_database_url(POSTGRES_URI or SQLITE_URI)
     SQLITE_FALLBACK_ON_DB_ERROR = os.environ.get(
