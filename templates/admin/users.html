@@ -52,23 +52,38 @@
 
 <!-- User Accounts Table Card -->
 <div class="glass-card p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div class="text-white-50 small">Selected: <strong class="text-warning" id="selectedUsersCount">0</strong> Account(s)</div>
+        <form method="POST" action="{{ url_for('admin.bulk_user_action') }}" id="bulkUserForm" class="d-flex flex-wrap gap-2">
+            <div id="bulkUserInputs"></div>
+            <button type="submit" name="action" value="activate" class="btn btn-sm btn-outline-success d-none bulk-user-btn"><i class="bi bi-unlock me-1"></i> Activate Selected</button>
+            <button type="submit" name="action" value="deactivate" class="btn btn-sm btn-outline-warning d-none bulk-user-btn"><i class="bi bi-lock me-1"></i> Deactivate Selected</button>
+            <button type="submit" name="action" value="delete" class="btn btn-sm btn-danger d-none bulk-user-btn" onclick="return confirm('Are you sure you want to delete/archive the selected accounts?');"><i class="bi bi-trash me-1"></i> Delete Selected</button>
+        </form>
+    </div>
     <div class="table-responsive">
         <table class="table table-custom align-middle mb-0">
             <thead>
                 <tr>
+                    <th style="width: 36px;"><input type="checkbox" class="form-check-input" id="selectAllUsers"></th>
                     <th>Account ID</th>
                     <th>Username & Identity</th>
                     <th>Linked Profile</th>
                     <th>Assigned Role</th>
                     <th>Account Status</th>
+                    <th>Password Status</th>
                     <th>Last Login</th>
-                    <th>Created On</th>
-                    <th class="text-end">Access Control</th>
+                    <th class="text-end">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for u in users %}
                 <tr>
+                    <td>
+                        {% if u.id != session.get('user_id') %}
+                        <input type="checkbox" class="form-check-input user-checkbox" value="{{ u.id }}">
+                        {% endif %}
+                    </td>
                     <td><span class="badge bg-dark border border-secondary text-white-50">#{{ u.id }}</span></td>
                     <td>
                         <strong class="text-white d-block">{{ u.username }}</strong>
@@ -106,6 +121,13 @@
                         {% endif %}
                     </td>
                     <td>
+                        {% if u.must_change_password %}
+                            <span class="badge bg-warning text-dark"><i class="bi bi-key-fill me-1"></i> Reset Required</span>
+                        {% else %}
+                            <span class="badge bg-secondary"><i class="bi bi-shield-check me-1"></i> Password Set</span>
+                        {% endif %}
+                    </td>
+                    <td>
                         <small class="text-white-50">
                             {% if u.last_login %}
                                 {{ u.last_login.strftime('%d %b %Y, %H:%M') }}
@@ -114,34 +136,158 @@
                             {% endif %}
                         </small>
                     </td>
-                    <td>
-                        <small class="text-white-50">{{ u.created_at.strftime('%d %b %Y') if u.created_at else '-' }}</small>
-                    </td>
                     <td class="text-end">
-                        {% if u.id != session.get('user_id') %}
-                            <form method="POST" action="{{ url_for('admin.toggle_user_status', user_id=u.id) }}" class="d-inline" onsubmit="return confirm('Toggle active status for user {{ u.username }}?');">
-                                {% if u.is_active %}
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Deactivate Account">
-                                        <i class="bi bi-lock-fill me-1"></i> Deactivate
-                                    </button>
-                                {% else %}
-                                    <button type="submit" class="btn btn-sm btn-outline-success" title="Activate Account">
-                                        <i class="bi bi-unlock-fill me-1"></i> Activate
-                                    </button>
-                                {% endif %}
-                            </form>
-                        {% else %}
-                            <span class="badge bg-secondary text-white-50">Current Session</span>
-                        {% endif %}
+                        <div class="d-inline-flex gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-info" onclick="openViewUserModal(this)"
+                                data-username="{{ u.username }}"
+                                data-role="{{ u.role.name }}"
+                                data-status="{{ 'Active' if u.is_active else 'Inactive' }}"
+                                data-pwstatus="{{ 'Password Reset Required' if u.must_change_password else 'Password Set' }}"
+                                data-lastlogin="{{ u.last_login.strftime('%d %b %Y, %H:%M') if u.last_login else 'Never logged in' }}"
+                                data-profile="{% if u.student_profile %}{{ u.student_profile.name }} ({{ u.student_profile.register_no }}) · {{ u.student_profile.department.code }}{% elif u.faculty_profile %}{{ u.faculty_profile.name }} ({{ u.faculty_profile.faculty_id_code }}){% else %}—{% endif %}"
+                                title="View Account">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-warning" onclick="openEditUsernameModal('{{ url_for('admin.edit_user_username', user_id=u.id) }}', '{{ u.username }}')" title="Edit Username">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="openResetPwModal('{{ url_for('admin.reset_user_password', user_id=u.id) }}', '{{ u.username }}')" title="Reset Password">
+                                <i class="bi bi-key"></i>
+                            </button>
+                            {% if u.id != session.get('user_id') %}
+                                <form method="POST" action="{{ url_for('admin.toggle_user_status', user_id=u.id) }}" class="d-inline" onsubmit="return confirm('Toggle active status for user {{ u.username }}?');">
+                                    {% if u.is_active %}
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Deactivate Account">
+                                            <i class="bi bi-lock-fill"></i>
+                                        </button>
+                                    {% else %}
+                                        <button type="submit" class="btn btn-sm btn-outline-success" title="Activate Account">
+                                            <i class="bi bi-unlock-fill"></i>
+                                        </button>
+                                    {% endif %}
+                                </form>
+                            {% endif %}
+                        </div>
                     </td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="8" class="text-center text-white-50 py-4">No matching user accounts found.</td>
+                    <td colspan="9" class="text-center text-white-50 py-4">No matching user accounts found.</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
+
+<!-- Shared View Account Modal -->
+<div class="modal fade" id="viewUserModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content bg-dark text-white border-info">
+            <div class="modal-header border-info">
+                <h5 class="modal-title text-info fw-bold"><i class="bi bi-person-badge me-2"></i> Account Details · <span id="vu_title_user"></span></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2"><strong>Username:</strong> <span id="vu_username"></span></p>
+                <p class="mb-2"><strong>Role:</strong> <span id="vu_role"></span></p>
+                <p class="mb-2"><strong>Status:</strong> <span id="vu_status"></span></p>
+                <p class="mb-2"><strong>Password Status:</strong> <span id="vu_pwstatus"></span></p>
+                <p class="mb-2"><strong>Last Login:</strong> <span id="vu_lastlogin"></span></p>
+                <p class="mb-0"><strong>Linked Profile:</strong> <span id="vu_profile"></span></p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Shared Edit Username Modal -->
+<div class="modal fade" id="editUsernameModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content bg-dark text-white border-warning">
+            <div class="modal-header border-warning">
+                <h5 class="modal-title text-warning fw-bold"><i class="bi bi-pencil-square me-2"></i> Edit Username</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="editUsernameForm" action="">
+                <div class="modal-body">
+                    <label class="form-label text-warning small fw-bold">New Username <span class="text-danger">*</span></label>
+                    <input type="text" name="username" id="eu_username_input" class="form-control bg-secondary text-white border-0" required>
+                </div>
+                <div class="modal-footer border-warning">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-gold fw-bold">Save Username</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Shared Reset Password Modal -->
+<div class="modal fade" id="resetPwModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content bg-dark text-white border-primary">
+            <div class="modal-header border-primary">
+                <h5 class="modal-title text-info fw-bold"><i class="bi bi-key-fill me-2"></i> Reset Password · <span id="rp_title_user"></span></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="resetPwForm" action="">
+                <div class="modal-body">
+                    <p class="text-white-50 small">Leave blank to securely generate a random temporary password, or enter a custom temporary password. The user will be required to change it on next login.</p>
+                    <label class="form-label text-warning small fw-bold">Temporary Password (Optional)</label>
+                    <input type="text" name="new_password" class="form-control bg-secondary text-white border-0" placeholder="Auto-generate if empty">
+                </div>
+                <div class="modal-footer border-primary">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary fw-bold">Reset Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function openViewUserModal(btn) {
+    document.getElementById('vu_title_user').textContent = btn.dataset.username;
+    document.getElementById('vu_username').textContent = btn.dataset.username;
+    document.getElementById('vu_role').textContent = btn.dataset.role;
+    document.getElementById('vu_status').textContent = btn.dataset.status;
+    document.getElementById('vu_pwstatus').textContent = btn.dataset.pwstatus;
+    document.getElementById('vu_lastlogin').textContent = btn.dataset.lastlogin;
+    document.getElementById('vu_profile').textContent = btn.dataset.profile;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('viewUserModal')).show();
+}
+function openEditUsernameModal(actionUrl, username) {
+    document.getElementById('editUsernameForm').action = actionUrl;
+    document.getElementById('eu_username_input').value = username;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('editUsernameModal')).show();
+}
+function openResetPwModal(actionUrl, username) {
+    document.getElementById('resetPwForm').action = actionUrl;
+    document.getElementById('rp_title_user').textContent = username;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('resetPwModal')).show();
+}
+document.addEventListener('DOMContentLoaded', function() {
+    const selectAll = document.getElementById('selectAllUsers');
+    const cbs = document.querySelectorAll('.user-checkbox');
+    const countEl = document.getElementById('selectedUsersCount');
+    const inputsEl = document.getElementById('bulkUserInputs');
+    const btns = document.querySelectorAll('.bulk-user-btn');
+    function sync() {
+        const checked = Array.from(cbs).filter(c => c.checked);
+        if (countEl) countEl.textContent = checked.length;
+        btns.forEach(b => b.classList.toggle('d-none', checked.length === 0));
+        if (inputsEl) {
+            inputsEl.innerHTML = '';
+            checked.forEach(c => {
+                const i = document.createElement('input');
+                i.type = 'hidden'; i.name = 'user_ids'; i.value = c.value;
+                inputsEl.appendChild(i);
+            });
+        }
+        if (selectAll) selectAll.checked = cbs.length > 0 && checked.length === cbs.length;
+    }
+    if (selectAll) selectAll.addEventListener('change', () => { cbs.forEach(c => c.checked = selectAll.checked); sync(); });
+    cbs.forEach(c => c.addEventListener('change', sync));
+});
+</script>
 {% endblock %}

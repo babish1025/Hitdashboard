@@ -317,6 +317,8 @@ def students():
             else:
                 flash(msg or 'Failed to update student.', 'danger')
         else:
+            flash('Only HODs are permitted to create new student accounts in their assigned department.', 'danger')
+            return redirect(url_for('admin.students'))
             data = request.form.to_dict()
 
             # --- Handle profile photo upload from the Add New Student wizard ---
@@ -998,7 +1000,95 @@ def toggle_user_status(user_id):
         db.session.commit()
         status_str = "activated" if user.is_active else "deactivated"
         log_action('TOGGLE_USER_ACCOUNT', f"User account {user.username} (ID {user.id}) was {status_str}.")
-        flash(f"Account for {user.username} {status_str} successfully.", "info")
+        flash(f"Account '{user.username}' {status_str}.", "info")
+    return redirect(url_for('admin.users'))
+
+@admin_bp.route('/user/<int:user_id>/edit-username', methods=['POST'])
+@login_required
+@role_required('ADMIN', 'HOD')
+def edit_user_username(user_id):
+    """Update a user's login username with uniqueness validation."""
+    user = User.query.get(user_id)
+    if not user:
+        flash('User account not found.', 'danger')
+        return redirect(request.referrer or url_for('admin.users'))
+    if session.get('role') == 'HOD':
+        if not user.student_profile or user.student_profile.department_id != session.get('department_id'):
+            abort(403)
+    new_username = (request.form.get('username') or '').strip()
+    if not new_username:
+        flash('Username cannot be empty.', 'danger')
+        return redirect(url_for('admin.users'))
+    existing = User.query.filter(User.username == new_username, User.id != user.id).first()
+    if existing:
+        flash(f"Username '{new_username}' is already taken.", 'danger')
+        return redirect(url_for('admin.users'))
+    old_username = user.username
+    user.username = new_username
+    db.session.commit()
+    log_action('EDIT_USERNAME', f"Updated username for User ID {user.id} from '{old_username}' to '{new_username}'.")
+    flash(f"Username updated to '{new_username}'.", 'success')
+    return redirect(url_for('admin.users'))
+
+@admin_bp.route('/user/<int:user_id>/reset-password', methods=['POST'])
+@login_required
+@role_required('ADMIN', 'HOD')
+def reset_user_password(user_id):
+    """Securely reset a user's password (custom or generated temporary password) and require change on next login."""
+    import secrets
+    import string
+    from werkzeug.security import generate_password_hash
+    user = User.query.get(user_id)
+    if not user:
+        flash('User account not found.', 'danger')
+        return redirect(url_for('admin.users'))
+    custom_pw = (request.form.get('new_password') or '').strip()
+    if custom_pw:
+        temp_pw = custom_pw
+    else:
+        alphabet = string.ascii_letters + string.digits
+        temp_pw = ''.join(secrets.choice(alphabet) for _ in range(10))
+    user.password_hash = generate_password_hash(temp_pw)
+    user.must_change_password = True
+    db.session.commit()
+    log_action('RESET_USER_PASSWORD', f"Password reset for user '{user.username}' (ID {user.id}); must_change_password=True.")
+    flash(f"Password reset for '{user.username}'. Temporary password (shown once): {temp_pw}", 'success')
+    return redirect(url_for('admin.users'))
+
+@admin_bp.route('/users/bulk-action', methods=['POST'])
+@login_required
+@role_required('ADMIN')
+def bulk_user_action():
+    """Bulk activate, deactivate, or delete selected user accounts (excluding self)."""
+    user_ids = request.form.getlist('user_ids')
+    action = request.form.get('action', 'deactivate')
+    if not user_ids:
+        flash('No user accounts selected.', 'warning')
+        return redirect(url_for('admin.users'))
+    current_uid = session.get('user_id')
+    processed = 0
+    for uid_str in user_ids:
+        uid = int(uid_str)
+        if uid == current_uid:
+            continue
+        u = User.query.get(uid)
+        if not u:
+            continue
+        if action == 'activate':
+            u.is_active = True
+            processed += 1
+        elif action == 'deactivate':
+            u.is_active = False
+            processed += 1
+        elif action == 'delete':
+            if u.student_profile or u.faculty_profile:
+                u.is_active = False
+            else:
+                db.session.delete(u)
+            processed += 1
+    db.session.commit()
+    log_action('BULK_USER_ACTION', f"Performed '{action}' on {processed} user account(s).")
+    flash(f"Bulk action '{action}' applied to {processed} account(s).", 'success')
     return redirect(url_for('admin.users'))
 
 @admin_bp.route('/students/<int:student_id>/download-marksheet/<int:semester>')
