@@ -304,6 +304,7 @@
                                     <label class="btn btn-outline-success btn-sm" for="hod_pres_{{ stud.id }}">PRESENT</label>
                                     <input type="radio" class="btn-check" name="status_{{ stud.id }}" id="hod_abs_{{ stud.id }}" value="ABSENT" {% if rec.status == 'ABSENT' %}checked{% endif %}>
                                     <label class="btn btn-outline-danger btn-sm" for="hod_abs_{{ stud.id }}">ABSENT</label>
+                                    <input type="text" class="form-control form-control-sm bg-dark text-white border-secondary ms-2 d-inline-block" style="width: 90px;" value="{{ rec.status }}" placeholder="P / A" title="Type P/PRESENT or A/ABSENT" oninput="const v=this.value.trim().toUpperCase(); if(v==='P'||v==='PRESENT'){document.getElementById('hod_pres_{{ stud.id }}').checked=true;} else if(v==='A'||v==='ABSENT'){document.getElementById('hod_abs_{{ stud.id }}').checked=true;}">
                                 </div>
                             </td>
                         </tr>

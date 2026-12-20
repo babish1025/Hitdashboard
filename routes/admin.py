@@ -205,6 +205,7 @@ def hod_profile(faculty_id):
         'admin/hod_profile.html',
         hod=hod_obj,
         department=dept,
+        departments=Department.query.all(),
         student_count=student_count,
         faculty_count=faculty_count
     )
@@ -250,7 +251,7 @@ def faculty_profile(faculty_id):
         return redirect(url_for('admin.faculty'))
 
     assigned_subjects = Subject.query.filter_by(department_id=faculty_obj.department_id).all()
-    return render_template('admin/faculty_profile.html', faculty=faculty_obj, subjects=assigned_subjects)
+    return render_template('admin/faculty_profile.html', faculty=faculty_obj, subjects=assigned_subjects, departments=Department.query.all())
 
 @admin_bp.route('/faculty/edit/<int:faculty_id>', methods=['POST'])
 @login_required

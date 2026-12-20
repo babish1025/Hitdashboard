@@ -193,7 +193,7 @@ def faculty():
     faculty_members = Faculty.query.filter_by(department_id=user_dept_id).order_by(Faculty.name.asc()).all()
     return render_template('hod/faculty.html', department=dept, faculty_members=faculty_members)
 
-@hod_bp.route('/profile')
+@hod_bp.route('/profile', methods=['GET', 'POST'])
 @login_required
 @role_required('HOD')
 def profile():
@@ -204,6 +204,14 @@ def profile():
     if not hod_obj:
         flash('HOD profile record not found.', 'danger')
         return redirect(url_for('hod.dashboard'))
+
+    if request.method == 'POST':
+        from services.faculty_service import update_faculty
+        allowed_fields = ['name', 'dob', 'gender', 'blood_group', 'qualification', 'experience', 'email', 'mobile', 'address']
+        data = {k: request.form.get(k) for k in allowed_fields if k in request.form}
+        success, msg = update_faculty(hod_obj.id, data)
+        flash(msg, 'success' if success else 'danger')
+        return redirect(url_for('hod.profile'))
 
     dept = hod_obj.department
     student_count = Student.query.filter_by(department_id=dept.id, is_deleted=False, is_discontinued=False).count() if dept else 0

@@ -420,7 +420,7 @@ def marks():
         sel_sub=sel_sub
     )
 
-@faculty_bp.route('/profile')
+@faculty_bp.route('/profile', methods=['GET', 'POST'])
 @login_required
 @role_required('FACULTY', 'HOD')
 def profile():
@@ -431,6 +431,14 @@ def profile():
     if not faculty_obj:
         flash('Faculty profile record not found.', 'danger')
         return redirect(url_for('faculty.dashboard'))
+
+    if request.method == 'POST':
+        from services.faculty_service import update_faculty
+        allowed_fields = ['name', 'dob', 'gender', 'blood_group', 'qualification', 'experience', 'email', 'mobile', 'address']
+        data = {k: request.form.get(k) for k in allowed_fields if k in request.form}
+        success, msg = update_faculty(faculty_obj.id, data)
+        flash(msg, 'success' if success else 'danger')
+        return redirect(url_for('faculty.profile'))
 
     assigned_subjects = Subject.query.filter_by(department_id=faculty_obj.department_id).all()
     return render_template('faculty/profile.html', faculty=faculty_obj, subjects=assigned_subjects)

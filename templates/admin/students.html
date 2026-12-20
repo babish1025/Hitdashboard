@@ -1,6 +1,62 @@
 {% extends "base.html" %}
 
-{% block title %}Student Management - HIT Smart Academic Dashboard{% endblock %}
+{% block title %}Student Management - HIT Smart Academic Dashboard<script>
+async function _postEditSection(url, method, payload, successMsg) {
+    const errEl = document.getElementById('edit_modal_error_alert');
+    const okEl = document.getElementById('edit_modal_success_alert');
+    if (errEl) errEl.classList.add('d-none');
+    if (okEl) okEl.classList.add('d-none');
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const headers = { 'Content-Type': 'application/json' };
+    if (csrfMeta) headers['X-CSRFToken'] = csrfMeta.getAttribute('content');
+    try {
+        const res = await fetch(url, { method, headers, body: JSON.stringify(payload) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.success === false) {
+            if (errEl) { errEl.textContent = data.message || data.error || 'Failed to save.'; errEl.classList.remove('d-none'); }
+        } else {
+            if (okEl) { okEl.textContent = data.message || successMsg; okEl.classList.remove('d-none'); }
+        }
+    } catch (e) {
+        if (errEl) { errEl.textContent = 'Network error while saving.'; errEl.classList.remove('d-none'); }
+    }
+}
+
+function saveEditResidence() {
+    const sid = document.getElementById('edit_student_id').value;
+    if (!sid) return;
+    _postEditSection(`/api/students/${sid}/residence`, 'PUT', {
+        student_type: document.getElementById('edit_res_type').value,
+        hostel_name: document.getElementById('edit_res_hostel_name').value,
+        room_no: document.getElementById('edit_res_room_no').value,
+        bus_route: document.getElementById('edit_res_bus_route').value,
+        pickup_point: document.getElementById('edit_res_pickup').value,
+    }, 'Residence details updated.');
+}
+
+function saveEditSemesterRecord() {
+    const sid = document.getElementById('edit_student_id').value;
+    if (!sid) return;
+    _postEditSection(`/api/students/${sid}/semester-results`, 'PUT', {
+        semester: parseInt(document.getElementById('edit_sem_number').value, 10),
+        academic_year: document.getElementById('edit_sem_acad_year').value,
+        gpa: parseFloat(document.getElementById('edit_sem_gpa').value || '0'),
+        result_status: document.getElementById('edit_sem_result').value,
+    }, 'Semester record saved.');
+}
+
+function saveEditCounselling() {
+    const sid = document.getElementById('edit_student_id').value;
+    if (!sid) return;
+    _postEditSection(`/api/students/${sid}/counselling`, 'POST', {
+        counselling_date: document.getElementById('edit_coun_date').value,
+        counsellor_name: document.getElementById('edit_coun_name').value,
+        category: document.getElementById('edit_coun_category').value,
+        remarks: document.getElementById('edit_coun_remarks').value,
+    }, 'Counselling record added.');
+}
+</script>
+{% endblock %}
 
 {% block content %}
 <div class="student-management-page">
@@ -1994,8 +2050,23 @@
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-btn-edit-residence" data-bs-toggle="tab" data-bs-target="#tab-edit-residence" type="button" role="tab">
+                            <i class="bi bi-house-door-fill me-1"></i> 5. Residence
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-btn-edit-semester" data-bs-toggle="tab" data-bs-target="#tab-edit-semester" type="button" role="tab">
+                            <i class="bi bi-journal-check me-1"></i> 6. Semester & Marks
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="tab-btn-edit-counselling" data-bs-toggle="tab" data-bs-target="#tab-edit-counselling" type="button" role="tab">
+                            <i class="bi bi-chat-heart-fill me-1"></i> 7. Counselling
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
                         <button class="nav-link" id="tab-btn-edit-review" data-bs-toggle="tab" data-bs-target="#tab-edit-review" type="button" role="tab">
-                            <i class="bi bi-check2-circle me-1"></i> 5. Review & Save
+                            <i class="bi bi-check2-circle me-1"></i> 8. Review & Save
                         </button>
                     </li>
                 </ul>
@@ -2419,6 +2490,102 @@
                         </div>
 
                         <!-- ========================================== -->
+                        <!-- TAB 5: RESIDENCE -->
+                        <div class="tab-pane fade" id="tab-edit-residence" role="tabpanel">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label text-warning small fw-bold">Residence Type</label>
+                                    <select id="edit_res_type" class="form-select bg-secondary text-white border-0">
+                                        <option value="Day Scholar">Day Scholar</option>
+                                        <option value="Hosteller">Hosteller</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label text-warning small fw-bold">Hostel Name</label>
+                                    <input type="text" id="edit_res_hostel_name" class="form-control bg-secondary text-white border-0" placeholder="e.g. HITECH Boys Hostel">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label text-warning small fw-bold">Room Number</label>
+                                    <input type="text" id="edit_res_room_no" class="form-control bg-secondary text-white border-0" placeholder="e.g. B-204">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label text-warning small fw-bold">Bus Route</label>
+                                    <input type="text" id="edit_res_bus_route" class="form-control bg-secondary text-white border-0" placeholder="e.g. Route 12 - Pollachi">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label text-warning small fw-bold">Pickup Point</label>
+                                    <input type="text" id="edit_res_pickup" class="form-control bg-secondary text-white border-0" placeholder="e.g. Gandhipuram">
+                                </div>
+                                <div class="col-12 text-end">
+                                    <button type="button" class="btn btn-outline-warning btn-sm fw-bold" onclick="saveEditResidence()">
+                                        <i class="bi bi-save me-1"></i> Save Residence Details
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- TAB 6: SEMESTER & MARKS -->
+                        <div class="tab-pane fade" id="tab-edit-semester" role="tabpanel">
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <label class="form-label text-warning small fw-bold">Semester</label>
+                                    <input type="number" id="edit_sem_number" class="form-control bg-secondary text-white border-0" min="1" max="8" value="1">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label text-warning small fw-bold">Academic Year</label>
+                                    <input type="text" id="edit_sem_acad_year" class="form-control bg-secondary text-white border-0" placeholder="2026-2027">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label text-warning small fw-bold">GPA</label>
+                                    <input type="number" step="0.01" id="edit_sem_gpa" class="form-control bg-secondary text-white border-0" placeholder="8.50">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label text-warning small fw-bold">Result Status</label>
+                                    <select id="edit_sem_result" class="form-select bg-secondary text-white border-0">
+                                        <option value="PASS">PASS</option>
+                                        <option value="ARREAR">ARREAR</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 text-end">
+                                    <button type="button" class="btn btn-outline-warning btn-sm fw-bold" onclick="saveEditSemesterRecord()">
+                                        <i class="bi bi-save me-1"></i> Save Semester Record
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- TAB 7: COUNSELLING -->
+                        <div class="tab-pane fade" id="tab-edit-counselling" role="tabpanel">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label text-warning small fw-bold">Counselling Date</label>
+                                    <input type="date" id="edit_coun_date" class="form-control bg-secondary text-white border-0">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label text-warning small fw-bold">Counsellor Name</label>
+                                    <input type="text" id="edit_coun_name" class="form-control bg-secondary text-white border-0" placeholder="Faculty / Mentor Name">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label text-warning small fw-bold">Category</label>
+                                    <select id="edit_coun_category" class="form-select bg-secondary text-white border-0">
+                                        <option value="Academic">Academic</option>
+                                        <option value="Attendance">Attendance</option>
+                                        <option value="Personal">Personal</option>
+                                        <option value="Career">Career</option>
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label text-warning small fw-bold">Remarks</label>
+                                    <textarea id="edit_coun_remarks" rows="2" class="form-control bg-secondary text-white border-0" placeholder="Counselling remarks..."></textarea>
+                                </div>
+                                <div class="col-12 text-end">
+                                    <button type="button" class="btn btn-outline-warning btn-sm fw-bold" onclick="saveEditCounselling()">
+                                        <i class="bi bi-plus-circle me-1"></i> Add Counselling Record
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- TAB 6: REVIEW & SAVE                       -->
                         <!-- ========================================== -->
                         <div class="tab-pane fade" id="tab-edit-review" role="tabpanel">
@@ -2467,6 +2634,62 @@
     </div>
 </div>
 </div>
+<script>
+async function _postEditSection(url, method, payload, successMsg) {
+    const errEl = document.getElementById('edit_modal_error_alert');
+    const okEl = document.getElementById('edit_modal_success_alert');
+    if (errEl) errEl.classList.add('d-none');
+    if (okEl) okEl.classList.add('d-none');
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const headers = { 'Content-Type': 'application/json' };
+    if (csrfMeta) headers['X-CSRFToken'] = csrfMeta.getAttribute('content');
+    try {
+        const res = await fetch(url, { method, headers, body: JSON.stringify(payload) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.success === false) {
+            if (errEl) { errEl.textContent = data.message || data.error || 'Failed to save.'; errEl.classList.remove('d-none'); }
+        } else {
+            if (okEl) { okEl.textContent = data.message || successMsg; okEl.classList.remove('d-none'); }
+        }
+    } catch (e) {
+        if (errEl) { errEl.textContent = 'Network error while saving.'; errEl.classList.remove('d-none'); }
+    }
+}
+
+function saveEditResidence() {
+    const sid = document.getElementById('edit_student_id').value;
+    if (!sid) return;
+    _postEditSection(`/api/students/${sid}/residence`, 'PUT', {
+        student_type: document.getElementById('edit_res_type').value,
+        hostel_name: document.getElementById('edit_res_hostel_name').value,
+        room_no: document.getElementById('edit_res_room_no').value,
+        bus_route: document.getElementById('edit_res_bus_route').value,
+        pickup_point: document.getElementById('edit_res_pickup').value,
+    }, 'Residence details updated.');
+}
+
+function saveEditSemesterRecord() {
+    const sid = document.getElementById('edit_student_id').value;
+    if (!sid) return;
+    _postEditSection(`/api/students/${sid}/semester-results`, 'PUT', {
+        semester: parseInt(document.getElementById('edit_sem_number').value, 10),
+        academic_year: document.getElementById('edit_sem_acad_year').value,
+        gpa: parseFloat(document.getElementById('edit_sem_gpa').value || '0'),
+        result_status: document.getElementById('edit_sem_result').value,
+    }, 'Semester record saved.');
+}
+
+function saveEditCounselling() {
+    const sid = document.getElementById('edit_student_id').value;
+    if (!sid) return;
+    _postEditSection(`/api/students/${sid}/counselling`, 'POST', {
+        counselling_date: document.getElementById('edit_coun_date').value,
+        counsellor_name: document.getElementById('edit_coun_name').value,
+        category: document.getElementById('edit_coun_category').value,
+        remarks: document.getElementById('edit_coun_remarks').value,
+    }, 'Counselling record added.');
+}
+</script>
 {% endblock %}
 
 {% block scripts %}
@@ -3207,6 +3430,62 @@ function confirmBulkDelete() {
     const count = document.querySelectorAll('.student-select-cb:checked').length;
     if (count === 0) return false;
     return confirm(`Move ${count} selected student(s) to Trash?`);
+}
+</script>
+<script>
+async function _postEditSection(url, method, payload, successMsg) {
+    const errEl = document.getElementById('edit_modal_error_alert');
+    const okEl = document.getElementById('edit_modal_success_alert');
+    if (errEl) errEl.classList.add('d-none');
+    if (okEl) okEl.classList.add('d-none');
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const headers = { 'Content-Type': 'application/json' };
+    if (csrfMeta) headers['X-CSRFToken'] = csrfMeta.getAttribute('content');
+    try {
+        const res = await fetch(url, { method, headers, body: JSON.stringify(payload) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.success === false) {
+            if (errEl) { errEl.textContent = data.message || data.error || 'Failed to save.'; errEl.classList.remove('d-none'); }
+        } else {
+            if (okEl) { okEl.textContent = data.message || successMsg; okEl.classList.remove('d-none'); }
+        }
+    } catch (e) {
+        if (errEl) { errEl.textContent = 'Network error while saving.'; errEl.classList.remove('d-none'); }
+    }
+}
+
+function saveEditResidence() {
+    const sid = document.getElementById('edit_student_id').value;
+    if (!sid) return;
+    _postEditSection(`/api/students/${sid}/residence`, 'PUT', {
+        student_type: document.getElementById('edit_res_type').value,
+        hostel_name: document.getElementById('edit_res_hostel_name').value,
+        room_no: document.getElementById('edit_res_room_no').value,
+        bus_route: document.getElementById('edit_res_bus_route').value,
+        pickup_point: document.getElementById('edit_res_pickup').value,
+    }, 'Residence details updated.');
+}
+
+function saveEditSemesterRecord() {
+    const sid = document.getElementById('edit_student_id').value;
+    if (!sid) return;
+    _postEditSection(`/api/students/${sid}/semester-results`, 'PUT', {
+        semester: parseInt(document.getElementById('edit_sem_number').value, 10),
+        academic_year: document.getElementById('edit_sem_acad_year').value,
+        gpa: parseFloat(document.getElementById('edit_sem_gpa').value || '0'),
+        result_status: document.getElementById('edit_sem_result').value,
+    }, 'Semester record saved.');
+}
+
+function saveEditCounselling() {
+    const sid = document.getElementById('edit_student_id').value;
+    if (!sid) return;
+    _postEditSection(`/api/students/${sid}/counselling`, 'POST', {
+        counselling_date: document.getElementById('edit_coun_date').value,
+        counsellor_name: document.getElementById('edit_coun_name').value,
+        category: document.getElementById('edit_coun_category').value,
+        remarks: document.getElementById('edit_coun_remarks').value,
+    }, 'Counselling record added.');
 }
 </script>
 {% endblock %}

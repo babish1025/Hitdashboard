@@ -1,6 +1,102 @@
 {% extends "base.html" %}
 
-{% block title %}Faculty Profile - {{ faculty.name }} - HIT Smart Academic Dashboard{% endblock %}
+{% block title %}Faculty Profile - {{ faculty.name }} - HIT Smart Academic Dashboard<!-- Edit Faculty Profile Modal -->
+<div class="modal fade" id="editFacultyProfileModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content bg-dark text-white border-warning">
+            <div class="modal-header border-warning">
+                <h5 class="modal-title text-warning fw-bold"><i class="bi bi-pencil-square me-2"></i> Edit Faculty Profile · {{ faculty.name }}</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('admin.edit_faculty_by_id', faculty_id=faculty.id) }}" enctype="multipart/form-data">
+                <div class="modal-body p-4">
+                    <h6 class="text-warning fw-bold border-bottom border-secondary pb-2 mb-3">Personal Information</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Full Name <span class="text-danger">*</span></label>
+                            <input type="text" name="name" class="form-control bg-secondary text-white border-0" value="{{ faculty.name }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Date of Birth</label>
+                            <input type="date" name="dob" class="form-control bg-secondary text-white border-0" value="{{ faculty.dob.strftime('%Y-%m-%d') if faculty.dob else '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Gender</label>
+                            <select name="gender" class="form-select bg-secondary text-white border-0">
+                                <option value="">Select</option>
+                                {% for g in ['Male', 'Female', 'Other'] %}
+                                <option value="{{ g }}" {% if faculty.gender == g %}selected{% endif %}>{{ g }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Blood Group</label>
+                            <select name="blood_group" class="form-select bg-secondary text-white border-0">
+                                <option value="">Select</option>
+                                {% for bg in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] %}
+                                <option value="{{ bg }}" {% if faculty.blood_group == bg %}selected{% endif %}>{{ bg }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <h6 class="text-warning fw-bold border-bottom border-secondary pb-2 mb-3">Professional Information</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Faculty ID (Read-Only)</label>
+                            <input type="text" class="form-control bg-dark text-white-50 border-secondary" value="{{ faculty.faculty_id_code }}" readonly>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Department <span class="text-danger">*</span></label>
+                            <select name="department_id" class="form-select bg-secondary text-white border-0" required>
+                                {% for d in departments %}
+                                <option value="{{ d.id }}" {% if faculty.department_id == d.id %}selected{% endif %}>{{ d.name }} ({{ d.code }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Designation</label>
+                            <input type="text" name="designation" class="form-control bg-secondary text-white border-0" value="{{ faculty.designation or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Qualification</label>
+                            <input type="text" name="qualification" class="form-control bg-secondary text-white border-0" value="{{ faculty.qualification or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Experience</label>
+                            <input type="text" name="experience" class="form-control bg-secondary text-white border-0" value="{{ faculty.experience or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Joining Date</label>
+                            <input type="date" name="joining_date" class="form-control bg-secondary text-white border-0" value="{{ faculty.joining_date.strftime('%Y-%m-%d') if faculty.joining_date else '' }}">
+                        </div>
+                    </div>
+
+                    <h6 class="text-warning fw-bold border-bottom border-secondary pb-2 mb-3">Contact Information</h6>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Email <span class="text-danger">*</span></label>
+                            <input type="email" name="email" class="form-control bg-secondary text-white border-0" value="{{ faculty.email }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Mobile Number <span class="text-danger">*</span></label>
+                            <input type="text" name="mobile" class="form-control bg-secondary text-white border-0" value="{{ faculty.mobile }}" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small text-white-50">Address</label>
+                            <textarea name="address" rows="2" class="form-control bg-secondary text-white border-0">{{ faculty.address or '' }}</textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-warning">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-gold fw-bold"><i class="bi bi-check2-circle me-1"></i> Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
 
 {% block content %}
 <div class="row mb-3">
@@ -9,7 +105,10 @@
             <h3 class="fw-bold text-white mb-1"><i class="bi bi-person-lines-fill text-warning me-2"></i> Faculty Profile</h3>
             <p class="text-white-50 mb-0">{{ faculty.department.name }} · {{ faculty.faculty_id_code }}</p>
         </div>
-        <div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-gold fw-bold" data-bs-toggle="modal" data-bs-target="#editFacultyProfileModal">
+                <i class="bi bi-pencil-square me-1"></i> Edit Profile
+            </button>
             <a href="{{ url_for('admin.faculty') }}" class="btn btn-outline-warning">
                 <i class="bi bi-arrow-left me-1"></i> Back to Faculty Roster
             </a>
@@ -221,6 +320,102 @@
             {% else %}
             <p class="text-secondary mb-0">No active subjects currently assigned.</p>
             {% endif %}
+        </div>
+    </div>
+</div>
+<!-- Edit Faculty Profile Modal -->
+<div class="modal fade" id="editFacultyProfileModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content bg-dark text-white border-warning">
+            <div class="modal-header border-warning">
+                <h5 class="modal-title text-warning fw-bold"><i class="bi bi-pencil-square me-2"></i> Edit Faculty Profile · {{ faculty.name }}</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('admin.edit_faculty_by_id', faculty_id=faculty.id) }}" enctype="multipart/form-data">
+                <div class="modal-body p-4">
+                    <h6 class="text-warning fw-bold border-bottom border-secondary pb-2 mb-3">Personal Information</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Full Name <span class="text-danger">*</span></label>
+                            <input type="text" name="name" class="form-control bg-secondary text-white border-0" value="{{ faculty.name }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Date of Birth</label>
+                            <input type="date" name="dob" class="form-control bg-secondary text-white border-0" value="{{ faculty.dob.strftime('%Y-%m-%d') if faculty.dob else '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Gender</label>
+                            <select name="gender" class="form-select bg-secondary text-white border-0">
+                                <option value="">Select</option>
+                                {% for g in ['Male', 'Female', 'Other'] %}
+                                <option value="{{ g }}" {% if faculty.gender == g %}selected{% endif %}>{{ g }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Blood Group</label>
+                            <select name="blood_group" class="form-select bg-secondary text-white border-0">
+                                <option value="">Select</option>
+                                {% for bg in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] %}
+                                <option value="{{ bg }}" {% if faculty.blood_group == bg %}selected{% endif %}>{{ bg }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+
+                    <h6 class="text-warning fw-bold border-bottom border-secondary pb-2 mb-3">Professional Information</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Faculty ID (Read-Only)</label>
+                            <input type="text" class="form-control bg-dark text-white-50 border-secondary" value="{{ faculty.faculty_id_code }}" readonly>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Department <span class="text-danger">*</span></label>
+                            <select name="department_id" class="form-select bg-secondary text-white border-0" required>
+                                {% for d in departments %}
+                                <option value="{{ d.id }}" {% if faculty.department_id == d.id %}selected{% endif %}>{{ d.name }} ({{ d.code }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Designation</label>
+                            <input type="text" name="designation" class="form-control bg-secondary text-white border-0" value="{{ faculty.designation or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Qualification</label>
+                            <input type="text" name="qualification" class="form-control bg-secondary text-white border-0" value="{{ faculty.qualification or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Experience</label>
+                            <input type="text" name="experience" class="form-control bg-secondary text-white border-0" value="{{ faculty.experience or '' }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Joining Date</label>
+                            <input type="date" name="joining_date" class="form-control bg-secondary text-white border-0" value="{{ faculty.joining_date.strftime('%Y-%m-%d') if faculty.joining_date else '' }}">
+                        </div>
+                    </div>
+
+                    <h6 class="text-warning fw-bold border-bottom border-secondary pb-2 mb-3">Contact Information</h6>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Email <span class="text-danger">*</span></label>
+                            <input type="email" name="email" class="form-control bg-secondary text-white border-0" value="{{ faculty.email }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-white-50">Mobile Number <span class="text-danger">*</span></label>
+                            <input type="text" name="mobile" class="form-control bg-secondary text-white border-0" value="{{ faculty.mobile }}" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small text-white-50">Address</label>
+                            <textarea name="address" rows="2" class="form-control bg-secondary text-white border-0">{{ faculty.address or '' }}</textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-warning">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-gold fw-bold"><i class="bi bi-check2-circle me-1"></i> Save Changes</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>

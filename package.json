@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "@neon/config": "^1.18.1",
+    "@neon/env": "^2.1.30",
+    "@neon/realtime": "^0.2.3",
+    "pg": "^8.23.1"
+  }
+}

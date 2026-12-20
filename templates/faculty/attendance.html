@@ -161,6 +161,7 @@
 
                                 <input type="radio" class="btn-check att-radio-absent" name="status_{{ s.id }}" id="abs_{{ s.id }}" value="ABSENT" {% if st_val == 'ABSENT' %}checked{% endif %}>
                                 <label class="btn btn-outline-danger btn-sm" for="abs_{{ s.id }}">ABSENT</label>
+                                <input type="text" class="form-control form-control-sm bg-dark text-white border-secondary ms-2 d-inline-block" style="width: 90px;" value="{{ st_val }}" placeholder="P / A" title="Type P/PRESENT or A/ABSENT" oninput="const v=this.value.trim().toUpperCase(); if(v==='P'||v==='PRESENT'){document.getElementById('pres_{{ s.id }}').checked=true;} else if(v==='A'||v==='ABSENT'){document.getElementById('abs_{{ s.id }}').checked=true;}">
                             </div>
                         </td>
                     </tr>
